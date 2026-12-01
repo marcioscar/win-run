@@ -48,6 +48,7 @@ nonisolated struct VinhoBackup: Codable, Sendable {
     var bottles: Int
     var notes: String
     var photo: Data?          // JPEG; o JSONEncoder grava em base64
+    var barcode: String?      // código de barras (backups antigos não têm)
     var bottleImage: Data?    // foto oficial da garrafa (backups antigos não têm)
     var createdAt: Date
     var classification: String
@@ -83,7 +84,7 @@ enum Backup {
             VinhoBackup(
                 name: w.name, producer: w.producer, vintage: w.vintage, typeRaw: w.typeRaw,
                 grape: w.grape, country: w.country, region: w.region, bottles: w.bottles, notes: w.notes,
-                photo: w.photo, bottleImage: w.bottleImage, createdAt: w.createdAt,
+                photo: w.photo, barcode: w.barcode, bottleImage: w.bottleImage, createdAt: w.createdAt,
                 classification: w.classification, alcohol: w.alcohol, aging: w.aging,
                 tastingNotes: w.tastingNotes, pairing: w.pairing, servingTemp: w.servingTemp,
                 cellaring: w.cellaring, ratings: w.ratings, about: w.about, sources: w.sources,
@@ -140,6 +141,7 @@ enum Backup {
             w.typeRaw = v.typeRaw
             w.notes = v.notes
             w.photo = v.photo
+            w.barcode = v.barcode ?? ""
             w.bottleImage = v.bottleImage
             w.createdAt = v.createdAt
             w.classification = v.classification

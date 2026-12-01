@@ -10,6 +10,9 @@ struct WineListView: View {
     @State private var onlyInStock = false
     @State private var showingNew = false
     @State private var showingAjustes = false
+    @State private var mostrandoLeitor = false
+    @State private var vinhoEscaneado: Wine?
+    @State private var codigoNovo: CodigoLido?
 
     private var filtered: [Wine] {
         wines.filter { wine in
@@ -66,11 +69,28 @@ struct WineListView: View {
                     filterMenu
                 }
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button("Escanear garrafa", systemImage: "barcode.viewfinder") { mostrandoLeitor = true }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Novo vinho", systemImage: "plus") { showingNew = true }
                 }
             }
             .sheet(isPresented: $showingNew) {
                 WineFormView(wine: nil)
+            }
+            .navigationDestination(item: $vinhoEscaneado) { WineDetailView(wine: $0) }
+            .sheet(isPresented: $mostrandoLeitor) {
+                LeitorCodigoBarrasSheet { codigo in
+                    // garrafa que já é sua → abre o vinho; senão, cadastro já com o código
+                    let achado = wines.first { !$0.barcode.isEmpty && $0.barcode == codigo }
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(450))   // espera o leitor fechar
+                        if let achado { vinhoEscaneado = achado } else { codigoNovo = CodigoLido(valor: codigo) }
+                    }
+                }
+            }
+            .sheet(item: $codigoNovo) { codigo in
+                WineFormView(wine: nil, codigoInicial: codigo.valor)
             }
             .sheet(isPresented: $showingAjustes) {
                 AjustesView()
@@ -141,4 +161,10 @@ struct WineRow: View {
         }
         .padding(.vertical, 2)
     }
+}
+
+/// Código de barras lido (para abrir o cadastro já com ele).
+struct CodigoLido: Identifiable {
+    let valor: String
+    var id: String { valor }
 }

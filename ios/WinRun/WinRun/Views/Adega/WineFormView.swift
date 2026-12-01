@@ -43,8 +43,19 @@ struct WineFormView: View {
     @State private var erroRotulo: String?
     @State private var rotuloPreenchido = false
 
-    init(wine: Wine?) {
+    // código de barras
+    let codigoInicial: String?
+    @State private var barcode: String
+    @State private var mostrandoLeitor = false
+    @State private var consultandoCodigo = false
+    @State private var mensagemCodigo: String?
+    @State private var fotoDaBaseAberta = false
+    @State private var vinhoComMesmoCodigo: Wine?
+
+    init(wine: Wine?, codigoInicial: String? = nil) {
         self.wine = wine
+        self.codigoInicial = codigoInicial
+        _barcode = State(initialValue: wine?.barcode ?? "")
         _name = State(initialValue: wine?.name ?? "")
         _producer = State(initialValue: wine?.producer ?? "")
         _vintageText = State(initialValue: wine?.vintage.map(String.init) ?? "")
@@ -93,6 +104,14 @@ struct WineFormView: View {
                             Picker("Tipo", selection: $wineType) {
                                 ForEach(WineType.allCases) { type in
                                     Text(type.label).tag(type)
+                                }
+                            }
+                            if !barcode.isEmpty {
+                                LabeledContent("Código de barras") {
+                                    TextField("EAN", text: $barcode)
+                                        .keyboardType(.numberPad)
+                                        .multilineTextAlignment(.trailing)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -183,6 +202,36 @@ struct WineFormView: View {
                     photoItem = nil
                 }
             }
+            .sheet(isPresented: $mostrandoLeitor) {
+                LeitorCodigoBarrasSheet { codigo in
+                    Task { await processarCodigo(codigo) }
+                }
+            }
+            .task {
+                if let codigoInicial, barcode.isEmpty { await processarCodigo(codigoInicial) }
+            }
+            .confirmationDialog("Este vinho já está na sua adega", isPresented: Binding(
+                get: { vinhoComMesmoCodigo != nil },
+                set: { if !$0 { vinhoComMesmoCodigo = nil } }
+            ), titleVisibility: .visible) {
+                if let existente = vinhoComMesmoCodigo {
+                    Button("Somar 1 garrafa a \(existente.displayName)") {
+                        existente.bottles += 1
+                        try? context.save()
+                        dismiss()
+                    }
+                    Button("Cadastrar como outro vinho") {
+                        let codigo = barcode
+                        vinhoComMesmoCodigo = nil
+                        Task { await processarCodigo(codigo, ignorarExistente: true) }
+                    }
+                    Button("Cancelar", role: .cancel) {}
+                }
+            } message: {
+                if let existente = vinhoComMesmoCodigo {
+                    Text("O código \(barcode) é do \(existente.displayName) (\(existente.bottles) garrafa\(existente.bottles == 1 ? "" : "s")).")
+                }
+            }
             .fullScreenCover(isPresented: $showingCamera) {
                 CameraPicker { image in
                     photo = image.jpegForStorage()
@@ -260,6 +309,29 @@ struct WineFormView: View {
                 .buttonStyle(.borderless)
                 .font(.subheadline)
 
+                // código de barras: consulta grátis na base aberta e reconhece garrafas repetidas
+                Button {
+                    mostrandoLeitor = true
+                } label: {
+                    HStack {
+                        Spacer()
+                        if consultandoCodigo {
+                            ProgressView()
+                            Text("Consultando o código…")
+                        } else {
+                            Label(barcode.isEmpty ? "Escanear código de barras" : "Escanear de novo",
+                                  systemImage: "barcode.viewfinder")
+                        }
+                        Spacer()
+                    }
+                }
+                .disabled(consultandoCodigo || lendoRotulo)
+                if let mensagemCodigo {
+                    Text(mensagemCodigo)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 if photo != nil {
                     Button {
                         Task { await lerRotulo() }
@@ -309,21 +381,74 @@ struct WineFormView: View {
             let rotulo = try await LeitorRotulo.ler(jpeg: photo)
             aplicar(rotulo)
             rotuloPreenchido = true
-            if bottleImage == nil {
-                // a foto oficial vem depois (não trava o formulário)
-                Task {
-                    buscandoFoto = true
-                    defer { buscandoFoto = false }
-                    let nomeVinho = name.isEmpty ? rotulo.nome : name
-                    let produtorVinho = producer.isEmpty ? rotulo.produtor : producer
-                    if let imagem = await ImagemGarrafa.buscar(nome: nomeVinho, produtor: produtorVinho,
-                                                               paginaComFoto: rotulo.paginaComFoto,
-                                                               outrasPaginas: rotulo.paginasParaFoto),
-                       bottleImage == nil {
-                        bottleImage = imagem
-                    }
-                }
+            buscarFotoOficialDepois(rotulo)
+        } catch {
+            erroRotulo = error.localizedDescription
+        }
+    }
+
+    /// A foto oficial da garrafa vem depois (não trava o formulário).
+    private func buscarFotoOficialDepois(_ rotulo: RotuloLido) {
+        guard bottleImage == nil else { return }
+        Task {
+            buscandoFoto = true
+            defer { buscandoFoto = false }
+            let nomeVinho = name.isEmpty ? rotulo.nome : name
+            let produtorVinho = producer.isEmpty ? rotulo.produtor : producer
+            if let imagem = await ImagemGarrafa.buscar(nome: nomeVinho, produtor: produtorVinho,
+                                                       extras: [grape, region, country],
+                                                       paginaComFoto: rotulo.paginaComFoto,
+                                                       outrasPaginas: rotulo.paginasParaFoto),
+               bottleImage == nil {
+                bottleImage = imagem
             }
+        }
+    }
+
+    // MARK: - Código de barras
+
+    /// 1) já tem na adega? oferece somar garrafa  2) base aberta (grátis): nome, produtor, foto
+    /// 3) com o nome, a IA completa a ficha e acha a foto oficial
+    private func processarCodigo(_ codigo: String, ignorarExistente: Bool = false) async {
+        let numeros = codigo.filter(\.isNumber)
+        guard numeros.count >= 8 else { return }
+        barcode = numeros
+        mensagemCodigo = nil
+
+        if wine == nil, !ignorarExistente,
+           let existente = try? context.fetch(FetchDescriptor<Wine>(predicate: #Predicate { $0.barcode == numeros })).first {
+            vinhoComMesmoCodigo = existente
+            return
+        }
+
+        consultandoCodigo = true
+        let produto = await OpenFoodFacts.buscar(codigo: numeros)
+        if let produto {
+            if name.trimmingCharacters(in: .whitespaces).isEmpty { name = produto.nome }
+            if producer.trimmingCharacters(in: .whitespaces).isEmpty { producer = produto.marca }
+            if photo == nil, let url = produto.urlImagem, let imagem = await OpenFoodFacts.baixarImagem(url) {
+                photo = imagem
+                fotoDaBaseAberta = true
+            }
+        }
+        consultandoCodigo = false
+
+        guard produto != nil else {
+            mensagemCodigo = "Código \(numeros) guardado. Ele não está na base aberta do Open Food Facts; tire uma foto do rótulo que a IA preenche o resto."
+            return
+        }
+        mensagemCodigo = "Encontrado no Open Food Facts" + (fotoDaBaseAberta ? " (foto do rótulo: Open Food Facts, CC BY-SA)." : ".")
+
+        // com o nome em mãos, a IA completa a ficha (uva, região, preços, críticas) e a foto oficial
+        guard ChaveAnthropic.configurada, !name.isEmpty, !lendoRotulo else { return }
+        lendoRotulo = true
+        erroRotulo = nil
+        defer { lendoRotulo = false }
+        do {
+            let rotulo = try await LeitorRotulo.pesquisar(nome: name, produtor: producer, safra: Int(vintageText))
+            aplicar(rotulo)
+            rotuloPreenchido = true
+            buscarFotoOficialDepois(rotulo)
         } catch {
             erroRotulo = error.localizedDescription
         }
@@ -378,6 +503,7 @@ struct WineFormView: View {
         target.notes = trim(notes)
         target.photo = photo
         target.bottleImage = bottleImage
+        target.barcode = barcode.filter(\.isNumber)
         target.classification = trim(classification)
         target.alcohol = trim(alcohol)
         target.aging = trim(aging)

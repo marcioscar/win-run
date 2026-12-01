@@ -39,9 +39,11 @@ struct CellarView: View {
                     } actions: {
                         Button("Criar adega") { showingNewCellar = true }
                             .buttonStyle(.borderedProminent)
+                            .foregroundStyle(Tema.vinhoEscuro)
                     }
                 }
             }
+            .fundoVinho()
             .navigationTitle(cellar?.name ?? "Adega")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarTitleMenu {
@@ -207,6 +209,7 @@ struct CellarView: View {
                     Label("Ver vinho", systemImage: "wineglass").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(Tema.vinhoEscuro)
 
                 Button {
                     moving = p

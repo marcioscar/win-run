@@ -32,15 +32,19 @@ struct WineListView: View {
                     } actions: {
                         Button("Adicionar vinho") { showingNew = true }
                             .buttonStyle(.borderedProminent)
+                            .foregroundStyle(Tema.vinhoEscuro)
                     }
                 } else {
                     List {
-                        ForEach(filtered) { wine in
-                            NavigationLink(value: wine) {
-                                WineRow(wine: wine)
+                        Group {
+                            ForEach(filtered) { wine in
+                                NavigationLink(value: wine) {
+                                    WineRow(wine: wine)
+                                }
                             }
+                            .onDelete(perform: delete)
                         }
-                        .onDelete(perform: delete)
+                        .listRowBackground(Tema.cartao)
                     }
                     .overlay {
                         if filtered.isEmpty {
@@ -49,6 +53,7 @@ struct WineListView: View {
                     }
                 }
             }
+            .fundoVinho()
             .navigationTitle("Vinhos")
             .navigationSubtitle(wines.isEmpty ? "" : "\(totalBottles) garrafa\(totalBottles == 1 ? "" : "s") · \(wines.count) rótulo\(wines.count == 1 ? "" : "s")")
             .navigationDestination(for: Wine.self) { WineDetailView(wine: $0) }

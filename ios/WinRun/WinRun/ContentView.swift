@@ -4,11 +4,11 @@ import SwiftData
 struct ContentView: View {
     var body: some View {
         TabView {
-            Tab("Vinhos", systemImage: "wineglass") {
-                WineListView()
-            }
             Tab("Adega", systemImage: "square.grid.3x3.fill") {
                 CellarView()
+            }
+            Tab("Vinhos", systemImage: "wineglass") {
+                WineListView()
             }
             Tab("Degustações", systemImage: "list.star") {
                 TastingListView()

@@ -29,21 +29,25 @@ struct TastingListView: View {
                     } actions: {
                         Button("Registrar degustação") { showingNew = true }
                             .buttonStyle(.borderedProminent)
+                            .foregroundStyle(Tema.vinhoEscuro)
                     }
                 } else {
                     List {
-                        ForEach(filtered) { tasting in
-                            Button {
-                                editing = tasting
-                            } label: {
-                                TastingRow(tasting: tasting)
+                        Group {
+                            ForEach(filtered) { tasting in
+                                Button {
+                                    editing = tasting
+                                } label: {
+                                    TastingRow(tasting: tasting)
+                                }
+                                .tint(.primary)
                             }
-                            .tint(.primary)
+                            .onDelete { offsets in
+                                let items = filtered
+                                offsets.forEach { context.delete(items[$0]) }
+                            }
                         }
-                        .onDelete { offsets in
-                            let items = filtered
-                            offsets.forEach { context.delete(items[$0]) }
-                        }
+                        .listRowBackground(Tema.cartao)
                     }
                     .overlay {
                         if filtered.isEmpty {
@@ -52,6 +56,7 @@ struct TastingListView: View {
                     }
                 }
             }
+            .fundoVinho()
             .navigationTitle("Degustações")
             .searchable(text: $search, prompt: "Vinho, lugar, comentário")
             .toolbar {

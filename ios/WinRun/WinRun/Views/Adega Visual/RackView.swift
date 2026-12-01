@@ -105,11 +105,11 @@ private struct RackGrid: View {
         .frame(maxWidth: cabeNaLargura ? .infinity : nil, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0.13, green: 0.08, blue: 0.09),
-                                              Color(red: 0.05, green: 0.03, blue: 0.04)],
+                .fill(LinearGradient(colors: [Color(red: 0.24, green: 0.06, blue: 0.12),
+                                              Color(red: 0.10, green: 0.02, blue: 0.05)],
                                      startPoint: .top, endPoint: .bottom))
                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.08)))
+                    .strokeBorder(Tema.dourado.opacity(0.22)))
                 .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
         )
         .padding(RackView.margemExterna)
@@ -157,7 +157,7 @@ private struct RackGrid: View {
             }
             // a prateleira (sempre na largura da adega)
             RoundedRectangle(cornerRadius: 2)
-                .fill(LinearGradient(colors: [Color(white: 0.30), Color(white: 0.14)],
+                .fill(LinearGradient(colors: [Tema.dourado.opacity(0.75), Color(red: 0.36, green: 0.25, blue: 0.14)],
                                      startPoint: .top, endPoint: .bottom))
                 .frame(width: larguraUtil + 8, height: max(4, slot * 0.08))
                 .padding(.leading, labelWidth + gap - 4)
@@ -344,7 +344,7 @@ private struct CestoAramado: View {
                 }
             }
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color(white: 0.55).opacity(0.45), lineWidth: 1.5))
+                .strokeBorder(Tema.dourado.opacity(0.45), lineWidth: 1.5))
     }
 }
 

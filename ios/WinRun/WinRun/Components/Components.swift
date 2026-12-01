@@ -191,3 +191,30 @@ nonisolated enum Fmt {
         return String(format: "%.2f", value).replacingOccurrences(of: ".", with: ",")
     }
 }
+
+// MARK: - Tema vinho
+
+enum Tema {
+    /// bordô profundo (topo do fundo)
+    static let vinho = Color(red: 0.30, green: 0.06, blue: 0.13)
+    /// quase preto avinhado (base do fundo)
+    static let vinhoEscuro = Color(red: 0.10, green: 0.02, blue: 0.05)
+    /// fundo dos cartões e linhas das listas
+    static let cartao = Color(red: 0.42, green: 0.11, blue: 0.20).opacity(0.42)
+    /// destaque dourado-champanhe
+    static let dourado = Color(red: 0.90, green: 0.74, blue: 0.42)
+
+    static var fundo: some View {
+        LinearGradient(colors: [vinho, Color(red: 0.18, green: 0.03, blue: 0.08), vinhoEscuro],
+                       startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+    }
+}
+
+extension View {
+    /// Fundo bordô do app (esconde o fundo padrão de listas e formulários).
+    func fundoVinho() -> some View {
+        scrollContentBackground(.hidden)
+            .background { Tema.fundo }
+    }
+}

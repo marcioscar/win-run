@@ -52,6 +52,7 @@ struct WineCellarSheet: View {
                                            description: Text("Crie sua adega na aba Adega para marcar onde as garrafas estão."))
                 }
             }
+            .fundoVinho()
             .navigationTitle(wine.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

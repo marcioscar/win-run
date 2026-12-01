@@ -46,68 +46,72 @@ struct CellarFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Nome") {
-                    TextField("Ex.: Climatizada, Armário da sala", text: $name)
-                        .textInputAutocapitalization(.sentences)
-                }
-
-                Section {
-                    ForEach(fileiras.indices, id: \.self) { i in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Label("Fileira \(i + 1)", systemImage: fileiras[i].cesto ? "basket" : "line.3.horizontal")
-                                    .font(.subheadline.weight(.semibold))
-                                Spacer()
-                                Picker("Tipo", selection: $fileiras[i].cesto) {
-                                    Text("Prateleira").tag(false)
-                                    Text("Cesto").tag(true)
-                                }
-                                .labelsHidden()
-                                .pickerStyle(.menu)
-                            }
-                            Stepper(value: $fileiras[i].garrafas, in: 1...24) {
-                                Text("\(fileiras[i].garrafas) garrafa\(fileiras[i].garrafas == 1 ? "" : "s")")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.vertical, 2)
+                Group {
+                    Section("Nome") {
+                        TextField("Ex.: Climatizada, Armário da sala", text: $name)
+                            .textInputAutocapitalization(.sentences)
                     }
 
-                    Button("Adicionar prateleira", systemImage: "plus") {
-                        fileiras.append(FileiraConfig(garrafas: fileiras.last(where: { !$0.cesto })?.garrafas ?? 6, cesto: false))
-                    }
-                    Button("Adicionar cesto", systemImage: "basket") {
-                        fileiras.append(FileiraConfig(garrafas: 4, cesto: true))
-                    }
-                    Button("Remover última fileira", systemImage: "minus", role: .destructive) {
-                        fileiras.removeLast()
-                    }
-                    .disabled(fileiras.count <= 1)
-                } header: {
-                    Text("Fileiras (de cima para baixo)")
-                } footer: {
-                    if foraDoTamanho > 0 {
-                        Text("\(foraDoTamanho) garrafa\(foraDoTamanho == 1 ? "" : "s") ficaria\(foraDoTamanho == 1 ? "" : "m") fora do novo tamanho e sairia\(foraDoTamanho == 1 ? "" : "m") da adega (o vinho continua na lista).")
-                            .foregroundStyle(.orange)
-                    } else {
-                        Text("Prateleira: garrafas de frente, com o fundo à vista. Cesto: garrafas deitadas de lado. Cabem \(capacidade) garrafas.")
-                    }
-                }
-
-                Section("Prévia") {
-                    miniatura
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                }
-
-                if cellar != nil {
                     Section {
-                        Button("Apagar adega", role: .destructive) { confirmingDelete = true }
+                        ForEach(fileiras.indices, id: \.self) { i in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Label("Fileira \(i + 1)", systemImage: fileiras[i].cesto ? "basket" : "line.3.horizontal")
+                                        .font(.subheadline.weight(.semibold))
+                                    Spacer()
+                                    Picker("Tipo", selection: $fileiras[i].cesto) {
+                                        Text("Prateleira").tag(false)
+                                        Text("Cesto").tag(true)
+                                    }
+                                    .labelsHidden()
+                                    .pickerStyle(.menu)
+                                }
+                                Stepper(value: $fileiras[i].garrafas, in: 1...24) {
+                                    Text("\(fileiras[i].garrafas) garrafa\(fileiras[i].garrafas == 1 ? "" : "s")")
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+
+                        Button("Adicionar prateleira", systemImage: "plus") {
+                            fileiras.append(FileiraConfig(garrafas: fileiras.last(where: { !$0.cesto })?.garrafas ?? 6, cesto: false))
+                        }
+                        Button("Adicionar cesto", systemImage: "basket") {
+                            fileiras.append(FileiraConfig(garrafas: 4, cesto: true))
+                        }
+                        Button("Remover última fileira", systemImage: "minus", role: .destructive) {
+                            fileiras.removeLast()
+                        }
+                        .disabled(fileiras.count <= 1)
+                    } header: {
+                        Text("Fileiras (de cima para baixo)")
                     } footer: {
-                        Text("Os vinhos não são apagados; só deixam de ter lugar.")
+                        if foraDoTamanho > 0 {
+                            Text("\(foraDoTamanho) garrafa\(foraDoTamanho == 1 ? "" : "s") ficaria\(foraDoTamanho == 1 ? "" : "m") fora do novo tamanho e sairia\(foraDoTamanho == 1 ? "" : "m") da adega (o vinho continua na lista).")
+                                .foregroundStyle(.orange)
+                        } else {
+                            Text("Prateleira: garrafas de frente, com o fundo à vista. Cesto: garrafas deitadas de lado. Cabem \(capacidade) garrafas.")
+                        }
+                    }
+
+                    Section("Prévia") {
+                        miniatura
+                            .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
+                    }
+
+                    if cellar != nil {
+                        Section {
+                            Button("Apagar adega", role: .destructive) { confirmingDelete = true }
+                        } footer: {
+                            Text("Os vinhos não são apagados; só deixam de ter lugar.")
+                        }
                     }
                 }
+                .listRowBackground(Tema.cartao)
             }
+            .fundoVinho()
             .navigationTitle(cellar == nil ? "Nova adega" : "Editar adega")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

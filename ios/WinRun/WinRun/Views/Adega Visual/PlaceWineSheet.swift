@@ -25,37 +25,41 @@ struct PlaceWineSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if wines.isEmpty {
-                    ContentUnavailableView("Nenhum vinho cadastrado", systemImage: "wineglass",
-                                           description: Text("Cadastre um vinho na aba Vinhos primeiro."))
-                }
+                Group {
+                    if wines.isEmpty {
+                        ContentUnavailableView("Nenhum vinho cadastrado", systemImage: "wineglass",
+                                               description: Text("Cadastre um vinho na aba Vinhos primeiro."))
+                    }
 
-                if !semLugar.isEmpty {
-                    Section("Garrafas sem lugar") {
-                        ForEach(semLugar) { wine in
-                            Button { guardar(wine, novaGarrafa: false) } label: {
-                                linha(wine, detalhe: "\(wine.unplacedBottles) sem lugar")
+                    if !semLugar.isEmpty {
+                        Section("Garrafas sem lugar") {
+                            ForEach(semLugar) { wine in
+                                Button { guardar(wine, novaGarrafa: false) } label: {
+                                    linha(wine, detalhe: "\(wine.unplacedBottles) sem lugar")
+                                }
+                                .tint(.primary)
                             }
-                            .tint(.primary)
+                        }
+                    }
+
+                    if !outros.isEmpty {
+                        Section {
+                            ForEach(outros) { wine in
+                                Button { guardar(wine, novaGarrafa: true) } label: {
+                                    linha(wine, detalhe: "+1 garrafa no estoque")
+                                }
+                                .tint(.primary)
+                            }
+                        } header: {
+                            Text("Outra garrafa de um vinho cadastrado")
+                        } footer: {
+                            Text("Aumenta em 1 o número de garrafas desse vinho.")
                         }
                     }
                 }
-
-                if !outros.isEmpty {
-                    Section {
-                        ForEach(outros) { wine in
-                            Button { guardar(wine, novaGarrafa: true) } label: {
-                                linha(wine, detalhe: "+1 garrafa no estoque")
-                            }
-                            .tint(.primary)
-                        }
-                    } header: {
-                        Text("Outra garrafa de um vinho cadastrado")
-                    } footer: {
-                        Text("Aumenta em 1 o número de garrafas desse vinho.")
-                    }
-                }
+                .listRowBackground(Tema.cartao)
             }
+            .fundoVinho()
             .searchable(text: $search, prompt: "Buscar vinho")
             .navigationTitle("\(cellar.positionLabel(row: row, column: column))")
             .navigationBarTitleDisplayMode(.inline)

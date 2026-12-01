@@ -79,69 +79,73 @@ struct WineFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                photoSection
+                Group {
+                    photoSection
 
-                Section("Vinho") {
-                    TextField("Nome", text: $name)
-                        .textInputAutocapitalization(.words)
-                    TextField("Produtor / vinícola", text: $producer)
-                        .textInputAutocapitalization(.words)
-                    TextField("Safra (ex.: 2019)", text: $vintageText)
-                        .keyboardType(.numberPad)
-                    Picker("Tipo", selection: $wineType) {
-                        ForEach(WineType.allCases) { type in
-                            Text(type.label).tag(type)
+                    Section("Vinho") {
+                        TextField("Nome", text: $name)
+                            .textInputAutocapitalization(.words)
+                        TextField("Produtor / vinícola", text: $producer)
+                            .textInputAutocapitalization(.words)
+                        TextField("Safra (ex.: 2019)", text: $vintageText)
+                            .keyboardType(.numberPad)
+                        Picker("Tipo", selection: $wineType) {
+                            ForEach(WineType.allCases) { type in
+                                Text(type.label).tag(type)
+                            }
                         }
                     }
-                }
 
-                Section("Origem") {
-                    TextField("Uva(s)", text: $grape)
-                        .textInputAutocapitalization(.words)
-                    TextField("País", text: $country)
-                        .textInputAutocapitalization(.words)
-                    TextField("Região", text: $region)
-                        .textInputAutocapitalization(.words)
-                }
+                    Section("Origem") {
+                        TextField("Uva(s)", text: $grape)
+                            .textInputAutocapitalization(.words)
+                        TextField("País", text: $country)
+                            .textInputAutocapitalization(.words)
+                        TextField("Região", text: $region)
+                            .textInputAutocapitalization(.words)
+                    }
 
-                Section("Adega") {
-                    Stepper(value: $bottles, in: 0...999) {
-                        HStack {
-                            Text("Garrafas")
-                            Spacer()
-                            Text("\(bottles)")
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
+                    Section("Adega") {
+                        Stepper(value: $bottles, in: 0...999) {
+                            HStack {
+                                Text("Garrafas")
+                                Spacer()
+                                Text("\(bottles)")
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
-                }
 
-                Section {
-                    TextField("Classificação (ex.: Gran Reserva)", text: $classification)
-                    TextField("Teor alcoólico", text: $alcohol)
-                    TextField("Amadurecimento", text: $aging, axis: .vertical)
-                    TextField("Temperatura de serviço", text: $servingTemp)
-                    TextField("Potencial de guarda", text: $cellaring)
-                    TextField("Pontuações", text: $ratings, axis: .vertical)
-                    TextField("Preço (lojas e faixa)", text: $priceSummary, axis: .vertical)
-                    TextField("Notas de degustação", text: $tastingNotes, axis: .vertical)
-                        .lineLimit(2...8)
-                    TextField("Harmonização", text: $pairing, axis: .vertical)
-                    TextField("Sobre o produtor e o vinho", text: $about, axis: .vertical)
-                        .lineLimit(2...10)
-                } header: {
-                    Text("Ficha")
-                } footer: {
-                    if !sources.isEmpty {
-                        Text("Pesquisado em \(sources.count) fonte\(sources.count == 1 ? "" : "s") na web.")
+                    Section {
+                        TextField("Classificação (ex.: Gran Reserva)", text: $classification)
+                        TextField("Teor alcoólico", text: $alcohol)
+                        TextField("Amadurecimento", text: $aging, axis: .vertical)
+                        TextField("Temperatura de serviço", text: $servingTemp)
+                        TextField("Potencial de guarda", text: $cellaring)
+                        TextField("Pontuações", text: $ratings, axis: .vertical)
+                        TextField("Preço (lojas e faixa)", text: $priceSummary, axis: .vertical)
+                        TextField("Notas de degustação", text: $tastingNotes, axis: .vertical)
+                            .lineLimit(2...8)
+                        TextField("Harmonização", text: $pairing, axis: .vertical)
+                        TextField("Sobre o produtor e o vinho", text: $about, axis: .vertical)
+                            .lineLimit(2...10)
+                    } header: {
+                        Text("Ficha")
+                    } footer: {
+                        if !sources.isEmpty {
+                            Text("Pesquisado em \(sources.count) fonte\(sources.count == 1 ? "" : "s") na web.")
+                        }
+                    }
+
+                    Section("Observações") {
+                        TextField("Onde comprou, quando abrir, harmonização…", text: $notes, axis: .vertical)
+                            .lineLimit(3...8)
                     }
                 }
-
-                Section("Observações") {
-                    TextField("Onde comprou, quando abrir, harmonização…", text: $notes, axis: .vertical)
-                        .lineLimit(3...8)
-                }
+                .listRowBackground(Tema.cartao)
             }
+            .fundoVinho()
             .navigationTitle(wine == nil ? "Novo vinho" : "Editar vinho")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

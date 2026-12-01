@@ -23,115 +23,119 @@ struct WineDetailView: View {
 
     var body: some View {
         List {
-            header
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+            Group {
+                header
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
 
-            Section("Adega") {
-                Stepper(value: $wine.bottles, in: 0...999) {
-                    HStack {
-                        Text("Garrafas")
-                        Spacer()
-                        Text("\(wine.bottles)")
-                            .font(.body.weight(.semibold).monospacedDigit())
+                Section("Adega") {
+                    Stepper(value: $wine.bottles, in: 0...999) {
+                        HStack {
+                            Text("Garrafas")
+                            Spacer()
+                            Text("\(wine.bottles)")
+                                .font(.body.weight(.semibold).monospacedDigit())
+                        }
+                    }
+                    Button {
+                        openBottleOnTasting = true
+                        showingNewTasting = true
+                    } label: {
+                        Label("Abrir uma garrafa", systemImage: "wineglass")
+                    }
+                    .disabled(wine.bottles == 0)
+                }
+
+                ondeEsta
+
+                precoEAvaliacoes
+
+                if hasDetails {
+                    Section("Detalhes") {
+                        detailRow("Uva", wine.grape)
+                        detailRow("País", wine.country)
+                        detailRow("Região", wine.region)
+                        detailRow("Classificação", wine.classification)
+                        detailRow("Teor alcoólico", wine.alcohol)
+                        detailRow("Temperatura", wine.servingTemp)
+                        detailRow("Guarda", wine.cellaring)
+                        if !wine.notes.isEmpty {
+                            Text(wine.notes)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
-                Button {
-                    openBottleOnTasting = true
-                    showingNewTasting = true
-                } label: {
-                    Label("Abrir uma garrafa", systemImage: "wineglass")
-                }
-                .disabled(wine.bottles == 0)
-            }
 
-            ondeEsta
-
-            precoEAvaliacoes
-
-            if hasDetails {
-                Section("Detalhes") {
-                    detailRow("Uva", wine.grape)
-                    detailRow("País", wine.country)
-                    detailRow("Região", wine.region)
-                    detailRow("Classificação", wine.classification)
-                    detailRow("Teor alcoólico", wine.alcohol)
-                    detailRow("Temperatura", wine.servingTemp)
-                    detailRow("Guarda", wine.cellaring)
-                    if !wine.notes.isEmpty {
-                        Text(wine.notes)
-                            .foregroundStyle(.secondary)
+                if hasFicha {
+                    Section("Ficha") {
+                        fichaBlock("Amadurecimento", "clock", wine.aging)
+                        fichaBlock("Notas de degustação", "nose", wine.tastingNotes)
+                        fichaBlock("Harmonização", "fork.knife", wine.pairing)
+                        fichaBlock("Pontuações", "rosette", wine.ratings)
                     }
                 }
-            }
 
-            if hasFicha {
-                Section("Ficha") {
-                    fichaBlock("Amadurecimento", "clock", wine.aging)
-                    fichaBlock("Notas de degustação", "nose", wine.tastingNotes)
-                    fichaBlock("Harmonização", "fork.knife", wine.pairing)
-                    fichaBlock("Pontuações", "rosette", wine.ratings)
+                if !wine.about.isEmpty {
+                    Section("Sobre") {
+                        Text(wine.about)
+                            .font(.callout)
+                    }
                 }
-            }
 
-            if !wine.about.isEmpty {
-                Section("Sobre") {
-                    Text(wine.about)
-                        .font(.callout)
-                }
-            }
-
-            if !wine.sources.isEmpty {
-                Section("Fontes") {
-                    ForEach(wine.sources, id: \.self) { fonte in
-                        if let url = URL(string: fonte) {
-                            Link(destination: url) {
-                                Label(url.host() ?? fonte, systemImage: "link")
-                                    .lineLimit(1)
+                if !wine.sources.isEmpty {
+                    Section("Fontes") {
+                        ForEach(wine.sources, id: \.self) { fonte in
+                            if let url = URL(string: fonte) {
+                                Link(destination: url) {
+                                    Label(url.host() ?? fonte, systemImage: "link")
+                                        .lineLimit(1)
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Section {
-                if sortedTastings.isEmpty {
-                    Text("Nenhuma degustação ainda.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(sortedTastings) { tasting in
+                Section {
+                    if sortedTastings.isEmpty {
+                        Text("Nenhuma degustação ainda.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(sortedTastings) { tasting in
+                        Button {
+                            editingTasting = tasting
+                        } label: {
+                            TastingSummaryRow(tasting: tasting)
+                        }
+                        .tint(.primary)
+                    }
+                    .onDelete { offsets in
+                        let items = sortedTastings
+                        offsets.forEach { context.delete(items[$0]) }
+                    }
                     Button {
-                        editingTasting = tasting
+                        openBottleOnTasting = false
+                        showingNewTasting = true
                     } label: {
-                        TastingSummaryRow(tasting: tasting)
+                        Label("Registrar degustação", systemImage: "plus")
                     }
-                    .tint(.primary)
-                }
-                .onDelete { offsets in
-                    let items = sortedTastings
-                    offsets.forEach { context.delete(items[$0]) }
-                }
-                Button {
-                    openBottleOnTasting = false
-                    showingNewTasting = true
-                } label: {
-                    Label("Registrar degustação", systemImage: "plus")
-                }
-            } header: {
-                HStack {
-                    Text("Degustações")
-                    Spacer()
-                    if let avg = wine.averageRating {
-                        StarsLabel(rating: avg, size: 11)
-                        Text(String(format: "%.1f", avg))
+                } header: {
+                    HStack {
+                        Text("Degustações")
+                        Spacer()
+                        if let avg = wine.averageRating {
+                            StarsLabel(rating: avg, size: 11)
+                            Text(String(format: "%.1f", avg))
+                        }
                     }
                 }
-            }
 
-            Section {
-                Button("Apagar vinho", role: .destructive) { confirmingDelete = true }
+                Section {
+                    Button("Apagar vinho", role: .destructive) { confirmingDelete = true }
+                }
             }
+            .listRowBackground(Tema.cartao)
         }
+        .fundoVinho()
         .navigationTitle(wine.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

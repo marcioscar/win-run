@@ -6,6 +6,7 @@ struct AjustesView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query private var wines: [Wine]
+    @Query private var cellars: [Cellar]
 
     // backup
     @State private var documento: BackupDocumento?
@@ -78,7 +79,7 @@ struct AjustesView: View {
                 } header: {
                     Text("Backup da adega")
                 } footer: {
-                    Text("Os vinhos ficam só neste iPhone: se apagar o app, eles somem. Exporte de vez em quando e guarde o arquivo no iCloud Drive (app Arquivos). O backup inclui fotos, fichas e degustações — não inclui a chave da API.")
+                    Text("Os vinhos ficam só neste iPhone: se apagar o app, eles somem. Exporte de vez em quando e guarde o arquivo no iCloud Drive (app Arquivos). O backup inclui fotos, fichas, degustações e as adegas com a posição de cada garrafa — não inclui a chave da API.")
                 }
 
                 Section("Como conseguir uma chave") {
@@ -127,7 +128,7 @@ struct AjustesView: View {
                 Button("Substituir tudo", role: .destructive) { importar(substituir: true) }
                 Button("Cancelar", role: .cancel) { backupLido = nil }
             } message: {
-                Text("Juntar: adiciona só os vinhos que ainda não estão na adega (mesmo nome, produtor e safra).\nSubstituir: apaga a adega atual (\(wines.count) vinhos) e coloca a do backup.")
+                Text("Juntar: adiciona só os vinhos que ainda não estão na adega (mesmo nome, produtor e safra).\nSubstituir: apaga tudo o que está no app (\(wines.count) vinhos e \(cellars.count) adega\(cellars.count == 1 ? "" : "s")) e coloca o que está no backup.")
             }
         }
     }
@@ -142,7 +143,7 @@ struct AjustesView: View {
     private func prepararExportacao() async {
         preparando = true
         defer { preparando = false }
-        let backup = Backup.montar(wines)
+        let backup = Backup.montar(wines, cellars)
         do {
             // gerar o JSON (com fotos) fora da thread principal
             let dados = try await Task.detached { try Backup.codificar(backup) }.value
@@ -168,7 +169,8 @@ struct AjustesView: View {
         guard let backup = backupLido else { return }
         backupLido = nil
         do {
-            let r = try Backup.importar(backup, em: context, existentes: wines, substituir: substituir)
+            let r = try Backup.importar(backup, em: context, existentes: wines, adegasExistentes: cellars,
+                                        substituir: substituir)
             var texto = "\(r.novos) vinho\(r.novos == 1 ? "" : "s") importado\(r.novos == 1 ? "" : "s")"
             if r.pulados > 0 { texto += "; \(r.pulados) já estava\(r.pulados == 1 ? "" : "m") na adega" }
             mensagemBackup = (true, texto + ".")

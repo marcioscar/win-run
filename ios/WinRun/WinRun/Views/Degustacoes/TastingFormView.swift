@@ -126,6 +126,7 @@ struct TastingFormView: View {
             target.wine = wine
             if consumeBottle, wine.bottles > 0 {
                 wine.bottles -= 1
+                wine.ajustarPosicoes(context)
             }
         }
         target.date = date

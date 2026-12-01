@@ -7,6 +7,6 @@ import SwiftData
             ContentView()
                 .preferredColorScheme(.dark)
         }
-        .modelContainer(for: [Wine.self, Tasting.self])
+        .modelContainer(for: [Wine.self, Tasting.self, Cellar.self, BottlePlacement.self])
     }
 }

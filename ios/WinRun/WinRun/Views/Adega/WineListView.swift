@@ -26,7 +26,7 @@ struct WineListView: View {
             Group {
                 if wines.isEmpty {
                     ContentUnavailableView {
-                        Label("Adega vazia", systemImage: "wineglass")
+                        Label("Nenhum vinho", systemImage: "wineglass")
                     } description: {
                         Text("Adicione seu primeiro vinho para começar.")
                     } actions: {
@@ -49,7 +49,7 @@ struct WineListView: View {
                     }
                 }
             }
-            .navigationTitle("Adega")
+            .navigationTitle("Vinhos")
             .navigationSubtitle(wines.isEmpty ? "" : "\(totalBottles) garrafa\(totalBottles == 1 ? "" : "s") · \(wines.count) rótulo\(wines.count == 1 ? "" : "s")")
             .navigationDestination(for: Wine.self) { WineDetailView(wine: $0) }
             .searchable(text: $search, prompt: "Nome, produtor, uva, região")

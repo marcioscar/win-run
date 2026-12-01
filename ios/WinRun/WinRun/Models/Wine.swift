@@ -60,6 +60,10 @@ final class Wine {
     @Relationship(deleteRule: .cascade, inverse: \Tasting.wine)
     var tastings: [Tasting] = []
 
+    /// Onde as garrafas deste vinho estão guardadas.
+    @Relationship(deleteRule: .cascade, inverse: \BottlePlacement.wine)
+    var placements: [BottlePlacement] = []
+
     init(name: String, producer: String = "", vintage: Int? = nil, wineType: WineType = .tinto,
          grape: String = "", country: String = "", region: String = "", bottles: Int = 1) {
         self.name = name

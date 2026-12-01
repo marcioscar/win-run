@@ -1,0 +1,72 @@
+import Foundation
+import SwiftData
+
+/// Uma adega física (climatizada, armário, rack…) organizada em fileiras × posições.
+@Model
+final class Cellar {
+    var name: String = ""
+    var rows: Int = 6
+    var columns: Int = 8
+    var createdAt: Date = Date.now
+
+    @Relationship(deleteRule: .cascade, inverse: \BottlePlacement.cellar)
+    var placements: [BottlePlacement] = []
+
+    init(name: String, rows: Int, columns: Int) {
+        self.name = name
+        self.rows = rows
+        self.columns = columns
+        self.createdAt = .now
+    }
+
+    var capacity: Int { rows * columns }
+
+    func placement(row: Int, column: Int) -> BottlePlacement? {
+        placements.first { $0.row == row && $0.column == column }
+    }
+
+    /// A, B, C… (depois de Z, número).
+    static func columnLetter(_ column: Int) -> String {
+        column < 26 ? String(Character(UnicodeScalar(UInt8(65 + column)))) : "\(column + 1)"
+    }
+
+    func positionLabel(row: Int, column: Int) -> String {
+        "Fileira \(row + 1) · \(Cellar.columnLetter(column))"
+    }
+}
+
+/// Uma garrafa guardada num lugar da adega.
+@Model
+final class BottlePlacement {
+    var row: Int = 0
+    var column: Int = 0
+    var placedAt: Date = Date.now
+    var cellar: Cellar?
+    var wine: Wine?
+
+    init(row: Int, column: Int) {
+        self.row = row
+        self.column = column
+        self.placedAt = .now
+    }
+
+    /// "Climatizada · Fileira 3 · B"
+    var label: String {
+        guard let cellar else { return "" }
+        return "\(cellar.name) · \(cellar.positionLabel(row: row, column: column))"
+    }
+}
+
+extension Wine {
+    /// Garrafas que ainda não têm lugar em nenhuma adega.
+    var unplacedBottles: Int { max(0, bottles - placements.count) }
+
+    /// Se há mais garrafas posicionadas do que garrafas no estoque (ex.: abriu uma),
+    /// tira da adega as posições mais recentes.
+    func ajustarPosicoes(_ context: ModelContext) {
+        let excesso = placements.count - bottles
+        guard excesso > 0 else { return }
+        placements.sorted { $0.placedAt > $1.placedAt }.prefix(excesso).forEach { context.delete($0) }
+        try? context.save()
+    }
+}

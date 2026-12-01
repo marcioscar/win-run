@@ -4,8 +4,11 @@ import SwiftData
 struct ContentView: View {
     var body: some View {
         TabView {
-            Tab("Adega", systemImage: "wineglass") {
+            Tab("Vinhos", systemImage: "wineglass") {
                 WineListView()
+            }
+            Tab("Adega", systemImage: "square.grid.3x3.fill") {
+                CellarView()
             }
             Tab("Degustações", systemImage: "list.star") {
                 TastingListView()
@@ -16,6 +19,6 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: [Wine.self, Tasting.self], inMemory: true)
+        .modelContainer(for: [Wine.self, Tasting.self, Cellar.self, BottlePlacement.self], inMemory: true)
         .preferredColorScheme(.dark)
 }

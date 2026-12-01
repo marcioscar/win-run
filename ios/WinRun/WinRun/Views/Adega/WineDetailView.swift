@@ -13,6 +13,7 @@ struct WineDetailView: View {
     @State private var confirmingDelete = false
     @State private var atualizando = false
     @State private var erroAtualizar: String?
+    @State private var mostrandoAdega = false
 
     private var sortedTastings: [Tasting] {
         wine.tastings.sorted { $0.date > $1.date }
@@ -41,6 +42,8 @@ struct WineDetailView: View {
                 }
                 .disabled(wine.bottles == 0)
             }
+
+            ondeEsta
 
             precoEAvaliacoes
 
@@ -135,6 +138,13 @@ struct WineDetailView: View {
         .sheet(isPresented: $showingEdit) {
             WineFormView(wine: wine)
         }
+        .sheet(isPresented: $mostrandoAdega) {
+            WineCellarSheet(wine: wine)
+        }
+        .onChange(of: wine.bottles) {
+            // garrafa a menos no estoque → sai da adega também
+            wine.ajustarPosicoes(context)
+        }
         .sheet(isPresented: $showingNewTasting) {
             TastingFormView(wine: wine, consumeBottle: openBottleOnTasting)
         }
@@ -154,6 +164,33 @@ struct WineDetailView: View {
     private var hasDetails: Bool {
         ![wine.grape, wine.country, wine.region, wine.notes,
           wine.classification, wine.alcohol, wine.servingTemp, wine.cellaring].allSatisfy(\.isEmpty)
+    }
+
+    // MARK: - Onde está
+
+    private var ondeEsta: some View {
+        let lugares = wine.placements.sorted { $0.label < $1.label }
+        return Section("Onde está") {
+            if lugares.isEmpty {
+                Text(wine.bottles == 0 ? "Sem garrafas no estoque." : "Nenhuma garrafa guardada na adega ainda.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(lugares) { p in
+                Label(p.label, systemImage: "mappin.and.ellipse")
+            }
+            if !lugares.isEmpty, wine.unplacedBottles > 0 {
+                Text("+ \(wine.unplacedBottles) garrafa\(wine.unplacedBottles == 1 ? "" : "s") sem lugar")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if wine.bottles > 0 || !lugares.isEmpty {
+                Button {
+                    mostrandoAdega = true
+                } label: {
+                    Label(lugares.isEmpty ? "Guardar na adega" : "Mostrar na adega", systemImage: "square.grid.3x3")
+                }
+            }
+        }
     }
 
     // MARK: - Preço e avaliações

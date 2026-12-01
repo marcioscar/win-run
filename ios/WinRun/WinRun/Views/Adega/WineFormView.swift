@@ -329,6 +329,7 @@ struct WineFormView: View {
         target.priceSummary = trim(priceSummary)
         target.reviews = reviews
         target.researchedAt = researchedAt
+        target.ajustarPosicoes(context)
         dismiss()
     }
 }

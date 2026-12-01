@@ -50,7 +50,7 @@ private struct RackGrid: View {
     var painel: PainelAdega = .vidro
     var estilo: EstiloGarrafa = .redondo
 
-    static let larguraRotulo: CGFloat = 22
+    static let larguraRotulo: CGFloat = 0
     private var gap: CGFloat { (slot * 0.2).rounded() }
     private var labelWidth: CGFloat { Self.larguraRotulo }
     private var fonteRotulo: Font { .system(size: max(11, slot * 0.26), weight: .semibold) }
@@ -80,18 +80,6 @@ private struct RackGrid: View {
 
     private func painel(_ porLugar: [String: BottlePlacement], expandir: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            // letras das posições (das prateleiras)
-            HStack(spacing: gap) {
-                Color.clear.frame(width: labelWidth, height: 1)
-                ForEach(0..<cellar.maxShelfSize, id: \.self) { c in
-                    Text(Cellar.columnLetter(c))
-                        .font(fonteRotulo)
-                        .foregroundStyle(.secondary)
-                        .frame(width: slot)
-                }
-            }
-            .padding(.bottom, slot * 0.2)
-
             ForEach(0..<cellar.rows, id: \.self) { r in
                 Group {
                     if cellar.isBasket(r) {
@@ -106,7 +94,7 @@ private struct RackGrid: View {
         }
         .padding(RackView.margemInterna)
         .environment(\.colorScheme, painel.claro ? .light : .dark)
-        .frame(maxWidth: cabeNaLargura ? .infinity : nil, alignment: .leading)
+        .frame(maxWidth: cabeNaLargura ? .infinity : nil, alignment: .center)   // grade centralizada no painel
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(LinearGradient(colors: painel.fundo,
@@ -140,11 +128,21 @@ private struct RackGrid: View {
                 highlightedWine != nil && p != nil && !destacada)
     }
 
-    private func rotuloFileira(_ r: Int) -> some View {
+    /// plaquinha de latão com o número da fileira (presa na prateleira / no cesto)
+    private func plaquinha(_ r: Int) -> some View {
         Text("\(r + 1)")
-            .font(fonteRotulo)
-            .foregroundStyle(.secondary)
-            .frame(width: labelWidth)
+            .font(.system(size: max(10, slot * 0.22), weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(Color(red: 0.20, green: 0.12, blue: 0.05))
+            .padding(.horizontal, slot * 0.14)
+            .padding(.vertical, slot * 0.03)
+            .background(
+                Capsule().fill(LinearGradient(colors: [Color(red: 0.93, green: 0.80, blue: 0.55), Tema.latao],
+                                              startPoint: .top, endPoint: .bottom))
+            )
+            .overlay(Capsule().strokeBorder(Color.black.opacity(0.15), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.35), radius: 1.5, y: 1)
+            .accessibilityHidden(true)
     }
 
     // MARK: - Prateleira (garrafas de frente)
@@ -152,12 +150,12 @@ private struct RackGrid: View {
     private func prateleira(_ r: Int, _ porLugar: [String: BottlePlacement]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: gap) {
-                rotuloFileira(r)
                 ForEach(0..<cellar.size(ofRow: r), id: \.self) { c in
                     let p = porLugar["\(r)-\(c)"]
                     let e = estado(p)
                     BottleSlot(wine: p?.wine, estilo: estilo, isSelected: e.selecionada, isHighlighted: e.destacada,
-                               isDimmed: e.apagada, showEmptyHint: showEmptyHints)
+                               isDimmed: e.apagada, showEmptyHint: showEmptyHints,
+                               codigo: "\(Cellar.columnLetter(c))\(r + 1)")
                         .frame(width: slot, height: slot * estilo.proporcao)
                         .contentShape(Rectangle())
                         .onTapGesture { onTap(r, c, p) }
@@ -171,9 +169,10 @@ private struct RackGrid: View {
                 .fill(LinearGradient(colors: [Tema.latao, Color(red: 0.48, green: 0.35, blue: 0.18)],
                                      startPoint: .top, endPoint: .bottom))
                 .frame(width: larguraUtil + 8, height: max(4, slot * 0.08))
-                .padding(.leading, labelWidth + gap - 4)
+                .overlay(alignment: .leading) { plaquinha(r).offset(x: -2) }
+                .padding(.leading, -4)
                 .padding(.top, slot * 0.12)
-                .padding(.bottom, slot * 0.22)
+                .padding(.bottom, slot * 0.26)
         }
     }
 
@@ -186,9 +185,7 @@ private struct RackGrid: View {
         let total = cellar.size(ofRow: r)
         let linhas = Int((Double(total) / Double(porLinha)).rounded(.up))
 
-        return HStack(alignment: .top, spacing: gap) {
-            rotuloFileira(r)
-                .padding(.top, 10)
+        return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: slot * 0.15) {
                 ForEach(0..<linhas, id: \.self) { linha in
                     HStack(spacing: gap) {
@@ -196,7 +193,7 @@ private struct RackGrid: View {
                             let p = porLugar["\(r)-\(c)"]
                             let e = estado(p)
                             SideBottleSlot(wine: p?.wine, isSelected: e.selecionada, isHighlighted: e.destacada,
-                                           isDimmed: e.apagada, showEmptyHint: showEmptyHints)
+                                           isDimmed: e.apagada, showEmptyHint: showEmptyHints, codigo: "\(c + 1)")
                                 .frame(width: garrafaW, height: garrafaH)
                                 .contentShape(Rectangle())
                                 .onTapGesture { onTap(r, c, p) }
@@ -210,6 +207,7 @@ private struct RackGrid: View {
             .padding(slot * 0.22)
             .frame(width: larguraUtil + 8, alignment: .leading)
             .background(CestoAramado())
+            .overlay(alignment: .bottomLeading) { plaquinha(r).offset(x: -2, y: slot * 0.1) }
             .padding(.leading, -4)
         }
         .padding(.top, 2)
@@ -250,6 +248,8 @@ struct BottleSlot: View {
     var isHighlighted = false
     var isDimmed = false
     var showEmptyHint = false
+    /// posição mostrada no lugar vazio (ex.: "B2")
+    var codigo: String? = nil
 
     var body: some View {
         GeometryReader { geo in
@@ -311,6 +311,10 @@ struct BottleSlot: View {
                     Image(systemName: "plus")
                         .font(.system(size: d * 0.3, weight: .bold))
                         .foregroundStyle(esquema == .light ? Tema.vinhoForte : Tema.dourado)
+                } else if let codigo {
+                    Text(codigo)
+                        .font(.system(size: d * 0.2, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color.tinta(esquema).opacity(0.22))
                 }
             }
 
@@ -396,6 +400,8 @@ struct SideBottleSlot: View {
     var isHighlighted = false
     var isDimmed = false
     var showEmptyHint = false
+    /// posição mostrada no lugar vazio do cesto (ex.: "2")
+    var codigo: String? = nil
 
     private let dourado = Color(red: 0.82, green: 0.55, blue: 0.10)
 
@@ -444,6 +450,11 @@ struct SideBottleSlot: View {
                         Image(systemName: "plus")
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(esquema == .light ? Tema.vinhoForte : Tema.dourado)
+                    } else if let codigo {
+                        Text(codigo)
+                            .font(.system(size: h * 0.32, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Color.tinta(esquema).opacity(0.22))
+                            .position(x: w * 0.36, y: h / 2)
                     }
                 }
 

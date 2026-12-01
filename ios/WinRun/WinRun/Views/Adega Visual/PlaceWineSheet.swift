@@ -29,27 +29,34 @@ struct PlaceWineSheet: View {
                     if wines.isEmpty {
                         ContentUnavailableView("Nenhum vinho cadastrado", systemImage: "wineglass",
                                                description: Text("Cadastre um vinho na aba Vinhos primeiro."))
+                            .conteudoClaro()
                     }
 
                     if !semLugar.isEmpty {
                         Section("Garrafas sem lugar") {
-                            ForEach(semLugar) { wine in
-                                Button { guardar(wine, novaGarrafa: false) } label: {
-                                    linha(wine, detalhe: "\(wine.unplacedBottles) sem lugar")
+                            Group {
+                                ForEach(semLugar) { wine in
+                                    Button { guardar(wine, novaGarrafa: false) } label: {
+                                        linha(wine, detalhe: "\(wine.unplacedBottles) sem lugar")
+                                    }
+                                    .tint(.primary)
                                 }
-                                .tint(.primary)
                             }
+                            .conteudoClaro()
                         }
                     }
 
                     if !outros.isEmpty {
                         Section {
-                            ForEach(outros) { wine in
-                                Button { guardar(wine, novaGarrafa: true) } label: {
-                                    linha(wine, detalhe: "+1 garrafa no estoque")
+                            Group {
+                                ForEach(outros) { wine in
+                                    Button { guardar(wine, novaGarrafa: true) } label: {
+                                        linha(wine, detalhe: "+1 garrafa no estoque")
+                                    }
+                                    .tint(.primary)
                                 }
-                                .tint(.primary)
                             }
+                            .conteudoClaro()
                         } header: {
                             Text("Outra garrafa de um vinho cadastrado")
                         } footer: {
@@ -57,7 +64,7 @@ struct PlaceWineSheet: View {
                         }
                     }
                 }
-                .listRowBackground(Tema.cartao)
+                .listRowBackground(Tema.creme)
             }
             .fundoVinho()
             .searchable(text: $search, prompt: "Buscar vinho")

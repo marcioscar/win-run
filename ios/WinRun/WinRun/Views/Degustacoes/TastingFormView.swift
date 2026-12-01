@@ -38,71 +38,86 @@ struct TastingFormView: View {
             Form {
                 Group {
                     Section("Vinho") {
-                        if let wine = presetWine {
-                            HStack(spacing: 12) {
-                                WineThumbnail(wine: wine, size: 40)
-                                VStack(alignment: .leading) {
-                                    Text(wine.displayName).font(.headline)
-                                    if !wine.subtitle.isEmpty {
-                                        Text(wine.subtitle).font(.caption).foregroundStyle(.secondary)
+                        Group {
+                            if let wine = presetWine {
+                                HStack(spacing: 12) {
+                                    WineThumbnail(wine: wine, size: 40)
+                                    VStack(alignment: .leading) {
+                                        Text(wine.displayName).font(.headline)
+                                        if !wine.subtitle.isEmpty {
+                                            Text(wine.subtitle).font(.caption).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            } else if wines.isEmpty {
+                                Text("Cadastre um vinho na Adega primeiro.")
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Picker("Vinho", selection: $selectedWine) {
+                                    Text("Escolha…").tag(Wine?.none)
+                                    ForEach(wines) { wine in
+                                        Text(wine.displayName).tag(Optional(wine))
                                     }
                                 }
                             }
-                        } else if wines.isEmpty {
-                            Text("Cadastre um vinho na Adega primeiro.")
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Picker("Vinho", selection: $selectedWine) {
-                                Text("Escolha…").tag(Wine?.none)
-                                ForEach(wines) { wine in
-                                    Text(wine.displayName).tag(Optional(wine))
-                                }
-                            }
-                        }
 
-                        if isNew, let wine = selectedWine, wine.bottles > 0 {
-                            Toggle(isOn: $consumeBottle) {
-                                VStack(alignment: .leading) {
-                                    Text("Tirar uma garrafa da adega")
-                                    Text("Restam \(wine.bottles)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                            if isNew, let wine = selectedWine, wine.bottles > 0 {
+                                Toggle(isOn: $consumeBottle) {
+                                    VStack(alignment: .leading) {
+                                        Text("Tirar uma garrafa da adega")
+                                        Text("Restam \(wine.bottles)")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
+                        .conteudoClaro()
                     }
 
                     Section("Nota") {
-                        HStack {
-                            Spacer()
-                            StarRatingView(rating: $rating)
-                            Spacer()
+                        Group {
+                            HStack {
+                                Spacer()
+                                StarRatingView(rating: $rating)
+                                Spacer()
+                            }
+                            .padding(.vertical, 4)
                         }
-                        .padding(.vertical, 4)
+                        .conteudoClaro()
                     }
 
                     Section("Detalhes") {
-                        DatePicker("Data", selection: $date, displayedComponents: .date)
-                        TextField("Onde (casa, restaurante…)", text: $place)
-                        TextField("Preço pago (R$)", text: $priceText)
-                            .keyboardType(.decimalPad)
+                        Group {
+                            DatePicker("Data", selection: $date, displayedComponents: .date)
+                            TextField("Onde (casa, restaurante…)", text: $place)
+                            TextField("Preço pago (R$)", text: $priceText)
+                                .keyboardType(.decimalPad)
+                        }
+                        .conteudoClaro()
                     }
 
                     Section("Comentários") {
-                        TextField("Aromas, sabor, com o que harmonizou…", text: $notes, axis: .vertical)
-                            .lineLimit(3...10)
+                        Group {
+                            TextField("Aromas, sabor, com o que harmonizou…", text: $notes, axis: .vertical)
+                                .lineLimit(3...10)
+                        }
+                        .conteudoClaro()
                     }
 
                     if let tasting {
                         Section {
-                            Button("Apagar degustação", role: .destructive) {
-                                context.delete(tasting)
-                                dismiss()
+                            Group {
+                                Button("Apagar degustação", role: .destructive) {
+                                    context.delete(tasting)
+                                    dismiss()
+                                }
                             }
+                            .conteudoClaro()
                         }
                     }
                 }
-                .listRowBackground(Tema.cartao)
+                .listRowBackground(Tema.creme)
             }
             .fundoVinho()
             .navigationTitle(isNew ? "Nova degustação" : "Degustação")

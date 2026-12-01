@@ -29,21 +29,24 @@ struct WineDetailView: View {
                     .listRowBackground(Color.clear)
 
                 Section("Adega") {
-                    Stepper(value: $wine.bottles, in: 0...999) {
-                        HStack {
-                            Text("Garrafas")
-                            Spacer()
-                            Text("\(wine.bottles)")
-                                .font(.body.weight(.semibold).monospacedDigit())
+                    Group {
+                        Stepper(value: $wine.bottles, in: 0...999) {
+                            HStack {
+                                Text("Garrafas")
+                                Spacer()
+                                Text("\(wine.bottles)")
+                                    .font(.body.weight(.semibold).monospacedDigit())
+                            }
                         }
+                        Button {
+                            openBottleOnTasting = true
+                            showingNewTasting = true
+                        } label: {
+                            Label("Abrir uma garrafa", systemImage: "wineglass")
+                        }
+                        .disabled(wine.bottles == 0)
                     }
-                    Button {
-                        openBottleOnTasting = true
-                        showingNewTasting = true
-                    } label: {
-                        Label("Abrir uma garrafa", systemImage: "wineglass")
-                    }
-                    .disabled(wine.bottles == 0)
+                    .conteudoClaro()
                 }
 
                 ondeEsta
@@ -52,72 +55,87 @@ struct WineDetailView: View {
 
                 if hasDetails {
                     Section("Detalhes") {
-                        detailRow("Uva", wine.grape)
-                        detailRow("País", wine.country)
-                        detailRow("Região", wine.region)
-                        detailRow("Classificação", wine.classification)
-                        detailRow("Teor alcoólico", wine.alcohol)
-                        detailRow("Temperatura", wine.servingTemp)
-                        detailRow("Guarda", wine.cellaring)
-                        if !wine.notes.isEmpty {
-                            Text(wine.notes)
-                                .foregroundStyle(.secondary)
+                        Group {
+                            detailRow("Uva", wine.grape)
+                            detailRow("País", wine.country)
+                            detailRow("Região", wine.region)
+                            detailRow("Classificação", wine.classification)
+                            detailRow("Teor alcoólico", wine.alcohol)
+                            detailRow("Temperatura", wine.servingTemp)
+                            detailRow("Guarda", wine.cellaring)
+                            if !wine.notes.isEmpty {
+                                Text(wine.notes)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
+                        .conteudoClaro()
                     }
                 }
 
                 if hasFicha {
                     Section("Ficha") {
-                        fichaBlock("Amadurecimento", "clock", wine.aging)
-                        fichaBlock("Notas de degustação", "nose", wine.tastingNotes)
-                        fichaBlock("Harmonização", "fork.knife", wine.pairing)
-                        fichaBlock("Pontuações", "rosette", wine.ratings)
+                        Group {
+                            fichaBlock("Amadurecimento", "clock", wine.aging)
+                            fichaBlock("Notas de degustação", "nose", wine.tastingNotes)
+                            fichaBlock("Harmonização", "fork.knife", wine.pairing)
+                            fichaBlock("Pontuações", "rosette", wine.ratings)
+                        }
+                        .conteudoClaro()
                     }
                 }
 
                 if !wine.about.isEmpty {
                     Section("Sobre") {
-                        Text(wine.about)
-                            .font(.callout)
+                        Group {
+                            Text(wine.about)
+                                .font(.callout)
+                        }
+                        .conteudoClaro()
                     }
                 }
 
                 if !wine.sources.isEmpty {
                     Section("Fontes") {
-                        ForEach(wine.sources, id: \.self) { fonte in
-                            if let url = URL(string: fonte) {
-                                Link(destination: url) {
-                                    Label(url.host() ?? fonte, systemImage: "link")
-                                        .lineLimit(1)
+                        Group {
+                            ForEach(wine.sources, id: \.self) { fonte in
+                                if let url = URL(string: fonte) {
+                                    Link(destination: url) {
+                                        Label(url.host() ?? fonte, systemImage: "link")
+                                            .lineLimit(1)
+                                    }
                                 }
                             }
                         }
+                        .conteudoClaro()
                     }
                 }
 
                 Section {
-                    if sortedTastings.isEmpty {
-                        Text("Nenhuma degustação ainda.")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(sortedTastings) { tasting in
-                        Button {
-                            editingTasting = tasting
-                        } label: {
-                            TastingSummaryRow(tasting: tasting)
+                    Group {
+                        if sortedTastings.isEmpty {
+                            Text("Nenhuma degustação ainda.")
+                                .foregroundStyle(.secondary)
                         }
-                        .tint(.primary)
+                        ForEach(sortedTastings) { tasting in
+                            Button {
+                                editingTasting = tasting
+                            } label: {
+                                TastingSummaryRow(tasting: tasting)
+                            }
+                            .tint(.primary)
+                        }
+                        .onDelete { offsets in
+                            let items = sortedTastings
+                            offsets.forEach { context.delete(items[$0]) }
+                        }
+                        Button {
+                            openBottleOnTasting = false
+                            showingNewTasting = true
+                        } label: {
+                            Label("Registrar degustação", systemImage: "plus")
+                        }
                     }
-                    .onDelete { offsets in
-                        let items = sortedTastings
-                        offsets.forEach { context.delete(items[$0]) }
-                    }
-                    Button {
-                        openBottleOnTasting = false
-                        showingNewTasting = true
-                    } label: {
-                        Label("Registrar degustação", systemImage: "plus")
-                    }
+                    .conteudoClaro()
                 } header: {
                     HStack {
                         Text("Degustações")
@@ -130,10 +148,13 @@ struct WineDetailView: View {
                 }
 
                 Section {
-                    Button("Apagar vinho", role: .destructive) { confirmingDelete = true }
+                    Group {
+                        Button("Apagar vinho", role: .destructive) { confirmingDelete = true }
+                    }
+                    .conteudoClaro()
                 }
             }
-            .listRowBackground(Tema.cartao)
+            .listRowBackground(Tema.creme)
         }
         .fundoVinho()
         .navigationTitle(wine.name)
@@ -177,25 +198,28 @@ struct WineDetailView: View {
     private var ondeEsta: some View {
         let lugares = wine.placements.sorted { $0.label < $1.label }
         return Section("Onde está") {
-            if lugares.isEmpty {
-                Text(wine.bottles == 0 ? "Sem garrafas no estoque." : "Nenhuma garrafa guardada na adega ainda.")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(lugares) { p in
-                Label(p.label, systemImage: "mappin.and.ellipse")
-            }
-            if !lugares.isEmpty, wine.unplacedBottles > 0 {
-                Text("+ \(wine.unplacedBottles) garrafa\(wine.unplacedBottles == 1 ? "" : "s") sem lugar")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            if wine.bottles > 0 || !lugares.isEmpty {
-                Button {
-                    mostrandoAdega = true
-                } label: {
-                    Label(lugares.isEmpty ? "Guardar na adega" : "Mostrar na adega", systemImage: "square.grid.3x3")
+            Group {
+                if lugares.isEmpty {
+                    Text(wine.bottles == 0 ? "Sem garrafas no estoque." : "Nenhuma garrafa guardada na adega ainda.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(lugares) { p in
+                    Label(p.label, systemImage: "mappin.and.ellipse")
+                }
+                if !lugares.isEmpty, wine.unplacedBottles > 0 {
+                    Text("+ \(wine.unplacedBottles) garrafa\(wine.unplacedBottles == 1 ? "" : "s") sem lugar")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if wine.bottles > 0 || !lugares.isEmpty {
+                    Button {
+                        mostrandoAdega = true
+                    } label: {
+                        Label(lugares.isEmpty ? "Guardar na adega" : "Mostrar na adega", systemImage: "square.grid.3x3")
+                    }
                 }
             }
+            .conteudoClaro()
         }
     }
 
@@ -203,69 +227,72 @@ struct WineDetailView: View {
 
     private var precoEAvaliacoes: some View {
         Section {
-            if let preco = wine.priceBRL {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Preço médio no Brasil")
-                    Spacer()
-                    Text("≈ \(Fmt.price(preco))")
-                        .font(.title3.weight(.semibold).monospacedDigit())
-                }
-            }
-            if !wine.priceSummary.isEmpty {
-                Text(wine.priceSummary)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-
-            ForEach(wine.reviews, id: \.self) { review in
-                VStack(alignment: .leading, spacing: 4) {
+            Group {
+                if let preco = wine.priceBRL {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(review.critic)
-                            .font(.subheadline.weight(.semibold))
+                        Text("Preço médio no Brasil")
                         Spacer()
-                        if !review.score.isEmpty {
-                            Text(review.score)
-                                .font(.subheadline.weight(.bold).monospacedDigit())
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(Color.yellow.opacity(0.18), in: Capsule())
-                                .foregroundStyle(.yellow)
+                        Text("≈ \(Fmt.price(preco))")
+                            .font(.title3.weight(.semibold).monospacedDigit())
+                    }
+                }
+                if !wine.priceSummary.isEmpty {
+                    Text(wine.priceSummary)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
+                ForEach(wine.reviews, id: \.self) { review in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(review.critic)
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            if !review.score.isEmpty {
+                                Text(review.score)
+                                    .font(.subheadline.weight(.bold).monospacedDigit())
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 2)
+                                    .background(Color.yellow.opacity(0.18), in: Capsule())
+                                    .foregroundStyle(.yellow)
+                            }
+                        }
+                        if !review.comment.isEmpty {
+                            Text(review.comment)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
                         }
                     }
-                    if !review.comment.isEmpty {
-                        Text(review.comment)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+                    .padding(.vertical, 2)
+                }
+
+                Button {
+                    Task { await atualizarPesquisa() }
+                } label: {
+                    HStack {
+                        if atualizando {
+                            ProgressView()
+                            Text("Pesquisando preços e avaliações…")
+                        } else {
+                            Label(wine.researchedAt == nil ? "Pesquisar preços e avaliações" : "Atualizar preços e avaliações",
+                                  systemImage: "sparkles")
+                        }
                     }
                 }
-                .padding(.vertical, 2)
-            }
+                .disabled(atualizando)
 
-            Button {
-                Task { await atualizarPesquisa() }
-            } label: {
-                HStack {
-                    if atualizando {
-                        ProgressView()
-                        Text("Pesquisando preços e avaliações…")
-                    } else {
-                        Label(wine.researchedAt == nil ? "Pesquisar preços e avaliações" : "Atualizar preços e avaliações",
-                              systemImage: "sparkles")
-                    }
+                if atualizando {
+                    Text("Leva de 30 segundos a 1 minuto.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if let erroAtualizar {
+                    Text(erroAtualizar)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
                 }
             }
-            .disabled(atualizando)
-
-            if atualizando {
-                Text("Leva de 30 segundos a 1 minuto.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            if let erroAtualizar {
-                Text(erroAtualizar)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-            }
+            .conteudoClaro()
         } header: {
             Text("Preço e avaliações")
         } footer: {

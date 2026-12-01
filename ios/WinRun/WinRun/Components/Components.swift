@@ -79,7 +79,7 @@ struct StarRatingView: View {
             ForEach(1...maximum, id: \.self) { index in
                 Image(systemName: index <= rating ? "star.fill" : "star")
                     .font(.system(size: size))
-                    .foregroundStyle(index <= rating ? Color.yellow : Color.secondary)
+                    .foregroundStyle(index <= rating ? Tema.estrela : Color.secondary)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         rating = (rating == index) ? index - 1 : index
@@ -113,7 +113,7 @@ struct StarsLabel: View {
             }
         }
         .font(.system(size: size))
-        .foregroundStyle(.yellow)
+        .foregroundStyle(Tema.estrela)
         .accessibilityElement()
         .accessibilityLabel(String(format: "Nota %.1f de 5", rating))
     }
@@ -201,8 +201,18 @@ enum Tema {
     static let vinhoEscuro = Color(red: 0.10, green: 0.02, blue: 0.05)
     /// fundo dos cartões e linhas das listas
     static let cartao = Color(red: 0.42, green: 0.11, blue: 0.20).opacity(0.42)
-    /// destaque dourado-champanhe
+    /// destaque dourado-champanhe (sobre o bordô)
     static let dourado = Color(red: 0.90, green: 0.74, blue: 0.42)
+    /// fundo claro das listas, formulários e da adega
+    static let creme = Color(red: 0.99, green: 0.97, blue: 0.94)
+    /// painel da adega (creme um pouco mais quente)
+    static let cremeAdega = Color(red: 0.96, green: 0.92, blue: 0.86)
+    /// destaque dentro das áreas claras (dourado sobre creme não se lê)
+    static let vinhoForte = Color(red: 0.55, green: 0.09, blue: 0.20)
+    /// cor das estrelas (lê bem no claro e no escuro)
+    static let estrela = Color(red: 0.86, green: 0.60, blue: 0.10)
+    /// latão das prateleiras
+    static let latao = Color(red: 0.72, green: 0.56, blue: 0.32)
 
     static var fundo: some View {
         LinearGradient(colors: [vinho, Color(red: 0.18, green: 0.03, blue: 0.08), vinhoEscuro],
@@ -216,5 +226,11 @@ extension View {
     func fundoVinho() -> some View {
         scrollContentBackground(.hidden)
             .background { Tema.fundo }
+    }
+
+    /// Conteúdo das linhas claras: texto escuro e destaque em vinho.
+    func conteudoClaro() -> some View {
+        environment(\.colorScheme, .light)
+            .tint(Tema.vinhoForte)
     }
 }

@@ -28,27 +28,30 @@ struct AjustesView: View {
             Form {
                 Group {
                     Section {
-                        SecureField("sk-ant-…", text: $chave)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .onChange(of: chave) { resultadoTeste = nil }
+                        Group {
+                            SecureField("sk-ant-…", text: $chave)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .onChange(of: chave) { resultadoTeste = nil }
 
-                        Button {
-                            Task { await testar() }
-                        } label: {
-                            HStack {
-                                if testando { ProgressView() }
-                                Text(testando ? "Testando…" : "Testar chave")
+                            Button {
+                                Task { await testar() }
+                            } label: {
+                                HStack {
+                                    if testando { ProgressView() }
+                                    Text(testando ? "Testando…" : "Testar chave")
+                                }
+                            }
+                            .disabled(chaveLimpa.isEmpty || testando)
+
+                            if let resultadoTeste {
+                                Label(resultadoTeste.mensagem,
+                                      systemImage: resultadoTeste.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                                    .foregroundStyle(resultadoTeste.ok ? .green : .red)
+                                    .font(.footnote)
                             }
                         }
-                        .disabled(chaveLimpa.isEmpty || testando)
-
-                        if let resultadoTeste {
-                            Label(resultadoTeste.mensagem,
-                                  systemImage: resultadoTeste.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                                .foregroundStyle(resultadoTeste.ok ? .green : .red)
-                                .font(.footnote)
-                        }
+                        .conteudoClaro()
                     } header: {
                         Text("Chave da API da Anthropic")
                     } footer: {
@@ -56,13 +59,16 @@ struct AjustesView: View {
                     }
 
                     Section {
-                        Picker("Garrafas nas prateleiras", selection: $estiloGarrafa) {
-                            ForEach(EstiloGarrafa.allCases) { estilo in
-                                Text(estilo.nome).tag(estilo.rawValue)
+                        Group {
+                            Picker("Garrafas nas prateleiras", selection: $estiloGarrafa) {
+                                ForEach(EstiloGarrafa.allCases) { estilo in
+                                    Text(estilo.nome).tag(estilo.rawValue)
+                                }
                             }
+                            .pickerStyle(.inline)
+                            .labelsHidden()
                         }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
+                        .conteudoClaro()
                     } header: {
                         Text("Visual da adega")
                     } footer: {
@@ -70,28 +76,31 @@ struct AjustesView: View {
                     }
 
                     Section {
-                        Button {
-                            Task { await prepararExportacao() }
-                        } label: {
-                            HStack {
-                                if preparando { ProgressView() }
-                                Label("Exportar backup", systemImage: "square.and.arrow.up")
+                        Group {
+                            Button {
+                                Task { await prepararExportacao() }
+                            } label: {
+                                HStack {
+                                    if preparando { ProgressView() }
+                                    Label("Exportar backup", systemImage: "square.and.arrow.up")
+                                }
+                            }
+                            .disabled(wines.isEmpty || preparando)
+
+                            Button {
+                                mostrandoImportar = true
+                            } label: {
+                                Label("Importar backup", systemImage: "square.and.arrow.down")
+                            }
+
+                            if let mensagemBackup {
+                                Label(mensagemBackup.texto,
+                                      systemImage: mensagemBackup.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                                    .foregroundStyle(mensagemBackup.ok ? .green : .red)
+                                    .font(.footnote)
                             }
                         }
-                        .disabled(wines.isEmpty || preparando)
-
-                        Button {
-                            mostrandoImportar = true
-                        } label: {
-                            Label("Importar backup", systemImage: "square.and.arrow.down")
-                        }
-
-                        if let mensagemBackup {
-                            Label(mensagemBackup.texto,
-                                  systemImage: mensagemBackup.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                                .foregroundStyle(mensagemBackup.ok ? .green : .red)
-                                .font(.footnote)
-                        }
+                        .conteudoClaro()
                     } header: {
                         Text("Backup da adega")
                     } footer: {
@@ -99,18 +108,21 @@ struct AjustesView: View {
                     }
 
                     Section("Como conseguir uma chave") {
-                        Link(destination: URL(string: "https://platform.claude.com/settings/keys")!) {
-                            Label("Criar chave em platform.claude.com", systemImage: "key")
+                        Group {
+                            Link(destination: URL(string: "https://platform.claude.com/settings/keys")!) {
+                                Label("Criar chave em platform.claude.com", systemImage: "key")
+                            }
+                            Link(destination: URL(string: "https://platform.claude.com/settings/billing")!) {
+                                Label("Comprar créditos (Billing)", systemImage: "creditcard")
+                            }
+                            Text("A chave da API é diferente da assinatura do Claude: é preciso ter créditos na conta da plataforma.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                         }
-                        Link(destination: URL(string: "https://platform.claude.com/settings/billing")!) {
-                            Label("Comprar créditos (Billing)", systemImage: "creditcard")
-                        }
-                        Text("A chave da API é diferente da assinatura do Claude: é preciso ter créditos na conta da plataforma.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        .conteudoClaro()
                     }
                 }
-                .listRowBackground(Tema.cartao)
+                .listRowBackground(Tema.creme)
             }
             .fundoVinho()
             .navigationTitle("Ajustes")

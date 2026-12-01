@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-private let dourado = Color(red: 0.93, green: 0.75, blue: 0.33)
+private let dourado = Color(red: 0.82, green: 0.55, blue: 0.10)
 
 /// A adega vista de frente: fileiras numeradas, posições com letras, e cada garrafa
 /// como o fundo da garrafa na prateleira, na cor do tipo do vinho.
@@ -102,14 +102,14 @@ private struct RackGrid: View {
             }
         }
         .padding(RackView.margemInterna)
+        .environment(\.colorScheme, .light)
         .frame(maxWidth: cabeNaLargura ? .infinity : nil, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0.24, green: 0.06, blue: 0.12),
-                                              Color(red: 0.10, green: 0.02, blue: 0.05)],
+                .fill(LinearGradient(colors: [Tema.creme, Tema.cremeAdega],
                                      startPoint: .top, endPoint: .bottom))
                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Tema.dourado.opacity(0.22)))
+                    .strokeBorder(Tema.latao.opacity(0.55), lineWidth: 1.5))
                 .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
         )
         .padding(RackView.margemExterna)
@@ -157,7 +157,7 @@ private struct RackGrid: View {
             }
             // a prateleira (sempre na largura da adega)
             RoundedRectangle(cornerRadius: 2)
-                .fill(LinearGradient(colors: [Tema.dourado.opacity(0.75), Color(red: 0.36, green: 0.25, blue: 0.14)],
+                .fill(LinearGradient(colors: [Tema.latao, Color(red: 0.48, green: 0.35, blue: 0.18)],
                                      startPoint: .top, endPoint: .bottom))
                 .frame(width: larguraUtil + 8, height: max(4, slot * 0.08))
                 .padding(.leading, labelWidth + gap - 4)
@@ -269,7 +269,7 @@ struct BottleSlot: View {
                     .frame(width: s.width - 2 * borda + 1, height: s.height - 2 * borda + 1)
                     .clipShape(forma(CGSize(width: s.width - 2 * borda, height: s.height - 2 * borda)))
                 f.stroke(cor, lineWidth: borda).padding(borda / 2)
-                f.stroke(Color.white.opacity(0.22), lineWidth: 1)
+                f.stroke(Color.black.opacity(0.12), lineWidth: 1)
                 // reflexo do vidro
                 LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .topLeading, endPoint: .center)
                     .clipShape(f)
@@ -290,15 +290,15 @@ struct BottleSlot: View {
                     .frame(width: d * 0.12, height: d * 0.12)
                     .offset(x: -d * 0.2, y: -s.height * 0.22)
             } else {
-                f.fill(Color.black.opacity(0.5))
+                f.fill(Color.black.opacity(0.05))
                 f.stroke(
-                    showEmptyHint ? Color.accentColor.opacity(0.9) : Color.white.opacity(0.10),
+                    showEmptyHint ? Tema.vinhoForte.opacity(0.8) : Color.black.opacity(0.14),
                     style: StrokeStyle(lineWidth: showEmptyHint ? 1.5 : 1, dash: showEmptyHint ? [3, 3] : [])
                 )
                 if showEmptyHint {
                     Image(systemName: "plus")
                         .font(.system(size: d * 0.3, weight: .bold))
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(Tema.vinhoForte)
                 }
             }
 
@@ -329,7 +329,7 @@ struct BottleSlot: View {
 private struct CestoAramado: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(Color.white.opacity(0.03))
+            .fill(Color.black.opacity(0.025))
             .overlay {
                 GeometryReader { geo in
                     Path { p in
@@ -340,11 +340,11 @@ private struct CestoAramado: View {
                             x += 14
                         }
                     }
-                    .stroke(Color.white.opacity(0.06), lineWidth: 1)
+                    .stroke(Color.black.opacity(0.07), lineWidth: 1)
                 }
             }
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Tema.dourado.opacity(0.45), lineWidth: 1.5))
+                .strokeBorder(Tema.latao.opacity(0.7), lineWidth: 1.5))
     }
 }
 
@@ -383,7 +383,7 @@ struct SideBottleSlot: View {
     var isDimmed = false
     var showEmptyHint = false
 
-    private let dourado = Color(red: 0.93, green: 0.75, blue: 0.33)
+    private let dourado = Color(red: 0.82, green: 0.55, blue: 0.10)
 
     var body: some View {
         GeometryReader { geo in
@@ -421,15 +421,15 @@ struct SideBottleSlot: View {
                         .position(x: w * 0.34, y: h * 0.16)
                     SideBottleShape().stroke(Color.white.opacity(0.18), lineWidth: 1)
                 } else {
-                    SideBottleShape().fill(Color.black.opacity(0.45))
+                    SideBottleShape().fill(Color.black.opacity(0.05))
                     SideBottleShape().stroke(
-                        showEmptyHint ? Color.accentColor.opacity(0.9) : Color.white.opacity(0.12),
+                        showEmptyHint ? Tema.vinhoForte.opacity(0.8) : Color.black.opacity(0.14),
                         style: StrokeStyle(lineWidth: showEmptyHint ? 1.5 : 1, dash: showEmptyHint ? [3, 3] : [])
                     )
                     if showEmptyHint {
                         Image(systemName: "plus")
                             .font(.caption2.weight(.bold))
-                            .foregroundStyle(.tint)
+                            .foregroundStyle(Tema.vinhoForte)
                     }
                 }
 

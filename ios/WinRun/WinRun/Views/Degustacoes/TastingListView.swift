@@ -47,7 +47,8 @@ struct TastingListView: View {
                                 offsets.forEach { context.delete(items[$0]) }
                             }
                         }
-                        .listRowBackground(Tema.cartao)
+                        .listRowBackground(Tema.creme)
+                        .conteudoClaro()
                     }
                     .overlay {
                         if filtered.isEmpty {

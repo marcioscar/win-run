@@ -127,13 +127,20 @@ struct CellarView: View {
                 tocar(r, c, p, cellar)
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            if let selected, moving == nil, let wine = selected.wine {
-                cartao(selected, wine, cellar)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+        .sheet(item: Binding(
+            get: { moving == nil ? selected : nil },
+            set: { if $0 == nil { selected = nil } }
+        )) { p in
+            if let wine = p.wine {
+                GarrafaFichaView(
+                    placement: p, wine: wine, cellar: cellar,
+                    onVerVinho: { depoisDeFechar { vinhoAberto = wine } },
+                    onMover: { selected = nil; moving = p },
+                    onAbrir: { abrir(p, wine) },
+                    onTirar: { tirar(p) }
+                )
             }
         }
-        .animation(.snappy, value: selected?.persistentModelID)
     }
 
     private func tocar(_ r: Int, _ c: Int, _ p: BottlePlacement?, _ cellar: Cellar) {
@@ -170,78 +177,23 @@ struct CellarView: View {
         selected = p
     }
 
-    // MARK: - Cartão da garrafa selecionada
-
-    private func cartao(_ p: BottlePlacement, _ wine: Wine, _ cellar: Cellar) -> some View {
-        let mesmasNestaAdega = cellar.placements.filter { $0.wine?.persistentModelID == wine.persistentModelID }.count
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                WineThumbnail(wine: wine, size: 54)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(wine.displayName)
-                        .font(.headline)
-                        .lineLimit(2)
-                    Label(cellar.positionLabel(row: p.row, column: p.column), systemImage: "mappin.and.ellipse")
-                        .font(.subheadline)
-                        .foregroundStyle(.tint)
-                    if mesmasNestaAdega > 1 {
-                        Text("\(mesmasNestaAdega) garrafas deste vinho nesta adega (em destaque)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer(minLength: 0)
-                Button {
-                    selected = nil
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title2)
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityLabel("Fechar")
-            }
-
-            HStack(spacing: 10) {
-                Button {
-                    vinhoAberto = wine
-                } label: {
-                    Label("Ver vinho", systemImage: "wineglass").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .foregroundStyle(Tema.vinhoEscuro)
-
-                Button {
-                    moving = p
-                } label: {
-                    Label("Mover", systemImage: "arrow.up.and.down.and.arrow.left.and.right").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-
-                Menu {
-                    Button("Abrir esta garrafa", systemImage: "wineglass") { abrir(p, wine) }
-                    Button("Tirar da adega", systemImage: "tray.and.arrow.up", role: .destructive) { tirar(p) }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .frame(width: 22, height: 22)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityLabel("Mais ações")
-            }
+    /// Fecha o painel da garrafa e só depois faz a próxima ação (evita duas telas animando ao mesmo tempo).
+    private func depoisDeFechar(_ acao: @escaping () -> Void) {
+        selected = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            acao()
         }
-        .padding(16)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .padding(.horizontal)
-        .padding(.bottom, 8)
     }
 
     /// Abre a garrafa: sai da adega, desconta do estoque e oferece registrar a degustação.
     private func abrir(_ p: BottlePlacement, _ wine: Wine) {
-        selected = nil
-        context.delete(p)
-        wine.bottles = max(0, wine.bottles - 1)
-        try? context.save()
-        degustarVinho = wine
+        depoisDeFechar {
+            context.delete(p)
+            wine.bottles = max(0, wine.bottles - 1)
+            try? context.save()
+            degustarVinho = wine
+        }
     }
 
     /// Tira da adega (a garrafa continua no estoque, só fica sem lugar).

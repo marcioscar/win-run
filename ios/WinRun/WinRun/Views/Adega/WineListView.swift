@@ -44,7 +44,8 @@ struct WineListView: View {
                             }
                             .onDelete(perform: delete)
                         }
-                        .listRowBackground(Tema.cartao)
+                        .listRowBackground(Tema.creme)
+                        .conteudoClaro()
                     }
                     .overlay {
                         if filtered.isEmpty {

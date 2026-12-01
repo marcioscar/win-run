@@ -83,53 +83,65 @@ struct WineFormView: View {
                     photoSection
 
                     Section("Vinho") {
-                        TextField("Nome", text: $name)
-                            .textInputAutocapitalization(.words)
-                        TextField("Produtor / vinícola", text: $producer)
-                            .textInputAutocapitalization(.words)
-                        TextField("Safra (ex.: 2019)", text: $vintageText)
-                            .keyboardType(.numberPad)
-                        Picker("Tipo", selection: $wineType) {
-                            ForEach(WineType.allCases) { type in
-                                Text(type.label).tag(type)
+                        Group {
+                            TextField("Nome", text: $name)
+                                .textInputAutocapitalization(.words)
+                            TextField("Produtor / vinícola", text: $producer)
+                                .textInputAutocapitalization(.words)
+                            TextField("Safra (ex.: 2019)", text: $vintageText)
+                                .keyboardType(.numberPad)
+                            Picker("Tipo", selection: $wineType) {
+                                ForEach(WineType.allCases) { type in
+                                    Text(type.label).tag(type)
+                                }
                             }
                         }
+                        .conteudoClaro()
                     }
 
                     Section("Origem") {
-                        TextField("Uva(s)", text: $grape)
-                            .textInputAutocapitalization(.words)
-                        TextField("País", text: $country)
-                            .textInputAutocapitalization(.words)
-                        TextField("Região", text: $region)
-                            .textInputAutocapitalization(.words)
+                        Group {
+                            TextField("Uva(s)", text: $grape)
+                                .textInputAutocapitalization(.words)
+                            TextField("País", text: $country)
+                                .textInputAutocapitalization(.words)
+                            TextField("Região", text: $region)
+                                .textInputAutocapitalization(.words)
+                        }
+                        .conteudoClaro()
                     }
 
                     Section("Adega") {
-                        Stepper(value: $bottles, in: 0...999) {
-                            HStack {
-                                Text("Garrafas")
-                                Spacer()
-                                Text("\(bottles)")
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
+                        Group {
+                            Stepper(value: $bottles, in: 0...999) {
+                                HStack {
+                                    Text("Garrafas")
+                                    Spacer()
+                                    Text("\(bottles)")
+                                        .monospacedDigit()
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
+                        .conteudoClaro()
                     }
 
                     Section {
-                        TextField("Classificação (ex.: Gran Reserva)", text: $classification)
-                        TextField("Teor alcoólico", text: $alcohol)
-                        TextField("Amadurecimento", text: $aging, axis: .vertical)
-                        TextField("Temperatura de serviço", text: $servingTemp)
-                        TextField("Potencial de guarda", text: $cellaring)
-                        TextField("Pontuações", text: $ratings, axis: .vertical)
-                        TextField("Preço (lojas e faixa)", text: $priceSummary, axis: .vertical)
-                        TextField("Notas de degustação", text: $tastingNotes, axis: .vertical)
-                            .lineLimit(2...8)
-                        TextField("Harmonização", text: $pairing, axis: .vertical)
-                        TextField("Sobre o produtor e o vinho", text: $about, axis: .vertical)
-                            .lineLimit(2...10)
+                        Group {
+                            TextField("Classificação (ex.: Gran Reserva)", text: $classification)
+                            TextField("Teor alcoólico", text: $alcohol)
+                            TextField("Amadurecimento", text: $aging, axis: .vertical)
+                            TextField("Temperatura de serviço", text: $servingTemp)
+                            TextField("Potencial de guarda", text: $cellaring)
+                            TextField("Pontuações", text: $ratings, axis: .vertical)
+                            TextField("Preço (lojas e faixa)", text: $priceSummary, axis: .vertical)
+                            TextField("Notas de degustação", text: $tastingNotes, axis: .vertical)
+                                .lineLimit(2...8)
+                            TextField("Harmonização", text: $pairing, axis: .vertical)
+                            TextField("Sobre o produtor e o vinho", text: $about, axis: .vertical)
+                                .lineLimit(2...10)
+                        }
+                        .conteudoClaro()
                     } header: {
                         Text("Ficha")
                     } footer: {
@@ -139,11 +151,14 @@ struct WineFormView: View {
                     }
 
                     Section("Observações") {
-                        TextField("Onde comprou, quando abrir, harmonização…", text: $notes, axis: .vertical)
-                            .lineLimit(3...8)
+                        Group {
+                            TextField("Onde comprou, quando abrir, harmonização…", text: $notes, axis: .vertical)
+                                .lineLimit(3...8)
+                        }
+                        .conteudoClaro()
                     }
                 }
-                .listRowBackground(Tema.cartao)
+                .listRowBackground(Tema.creme)
             }
             .fundoVinho()
             .navigationTitle(wine == nil ? "Novo vinho" : "Editar vinho")
@@ -180,99 +195,102 @@ struct WineFormView: View {
 
     private var photoSection: some View {
         Section {
-            HStack(spacing: 16) {
-                Spacer()
-                // foto oficial da garrafa (encontrada na pesquisa)
-                if let bottleImage, let image = UIImage(data: bottleImage) {
-                    VStack(spacing: 4) {
+            Group {
+                HStack(spacing: 16) {
+                    Spacer()
+                    // foto oficial da garrafa (encontrada na pesquisa)
+                    if let bottleImage, let image = UIImage(data: bottleImage) {
+                        VStack(spacing: 4) {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(height: 200)
+                            Button("Remover", systemImage: "xmark.circle", role: .destructive) { self.bottleImage = nil }
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Remover foto oficial")
+                        }
+                    } else if buscandoFoto {
+                        VStack(spacing: 6) {
+                            ProgressView()
+                            Text("Buscando foto\nda garrafa…")
+                                .font(.caption2)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(width: 80, height: 200)
+                    }
+                    if let photo, let image = UIImage(data: photo) {
                         Image(uiImage: image)
                             .resizable()
-                            .scaledToFit()
-                            .frame(height: 200)
-                        Button("Remover", systemImage: "xmark.circle", role: .destructive) { self.bottleImage = nil }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Remover foto oficial")
+                            .scaledToFill()
+                            .frame(width: 150, height: 200)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    } else {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(wineType.color.opacity(0.18))
+                            .frame(width: 150, height: 200)
+                            .overlay {
+                                VStack(spacing: 6) {
+                                    Image(systemName: "camera")
+                                        .font(.title)
+                                    Text("Foto do rótulo")
+                                        .font(.caption)
+                                }
+                                .foregroundStyle(wineType.color)
+                            }
                     }
-                } else if buscandoFoto {
-                    VStack(spacing: 6) {
-                        ProgressView()
-                        Text("Buscando foto\nda garrafa…")
-                            .font(.caption2)
-                            .multilineTextAlignment(.center)
+                    Spacer()
+                }
+                .listRowBackground(Color.clear)
+
+                HStack(spacing: 20) {
+                    Spacer()
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button("Câmera", systemImage: "camera") { showingCamera = true }
+                    }
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Label("Galeria", systemImage: "photo.on.rectangle")
+                    }
+                    if photo != nil {
+                        Button("Remover", systemImage: "trash", role: .destructive) { photo = nil }
+                    }
+                    Spacer()
+                }
+                .buttonStyle(.borderless)
+                .font(.subheadline)
+
+                if photo != nil {
+                    Button {
+                        Task { await lerRotulo() }
+                    } label: {
+                        HStack {
+                            Spacer()
+                            if lendoRotulo {
+                                ProgressView()
+                                Text("Lendo e pesquisando o vinho…")
+                            } else {
+                                Label(rotuloPreenchido ? "Ler de novo com IA" : "Preencher com IA", systemImage: "sparkles")
+                            }
+                            Spacer()
+                        }
+                    }
+                    .disabled(lendoRotulo)
+
+                    if lendoRotulo {
+                        Text("A IA está buscando produtor, notas, harmonização, preços e avaliações de especialistas na internet. Leva de 30 segundos a 1 minuto.")
+                            .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
-                    .frame(width: 80, height: 200)
-                }
-                if let photo, let image = UIImage(data: photo) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 150, height: 200)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                } else {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(wineType.color.opacity(0.18))
-                        .frame(width: 150, height: 200)
-                        .overlay {
-                            VStack(spacing: 6) {
-                                Image(systemName: "camera")
-                                    .font(.title)
-                                Text("Foto do rótulo")
-                                    .font(.caption)
-                            }
-                            .foregroundStyle(wineType.color)
-                        }
-                }
-                Spacer()
-            }
-            .listRowBackground(Color.clear)
 
-            HStack(spacing: 20) {
-                Spacer()
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button("Câmera", systemImage: "camera") { showingCamera = true }
-                }
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    Label("Galeria", systemImage: "photo.on.rectangle")
-                }
-                if photo != nil {
-                    Button("Remover", systemImage: "trash", role: .destructive) { photo = nil }
-                }
-                Spacer()
-            }
-            .buttonStyle(.borderless)
-            .font(.subheadline)
-
-            if photo != nil {
-                Button {
-                    Task { await lerRotulo() }
-                } label: {
-                    HStack {
-                        Spacer()
-                        if lendoRotulo {
-                            ProgressView()
-                            Text("Lendo e pesquisando o vinho…")
-                        } else {
-                            Label(rotuloPreenchido ? "Ler de novo com IA" : "Preencher com IA", systemImage: "sparkles")
-                        }
-                        Spacer()
+                    if let erroRotulo {
+                        Text(erroRotulo)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
                     }
                 }
-                .disabled(lendoRotulo)
-
-                if lendoRotulo {
-                    Text("A IA está buscando produtor, notas, harmonização, preços e avaliações de especialistas na internet. Leva de 30 segundos a 1 minuto.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-
-                if let erroRotulo {
-                    Text(erroRotulo)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
             }
+            .conteudoClaro()
         }
     }
 

@@ -48,42 +48,48 @@ struct CellarFormView: View {
             Form {
                 Group {
                     Section("Nome") {
-                        TextField("Ex.: Climatizada, Armário da sala", text: $name)
-                            .textInputAutocapitalization(.sentences)
+                        Group {
+                            TextField("Ex.: Climatizada, Armário da sala", text: $name)
+                                .textInputAutocapitalization(.sentences)
+                        }
+                        .conteudoClaro()
                     }
 
                     Section {
-                        ForEach(fileiras.indices, id: \.self) { i in
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Label("Fileira \(i + 1)", systemImage: fileiras[i].cesto ? "basket" : "line.3.horizontal")
-                                        .font(.subheadline.weight(.semibold))
-                                    Spacer()
-                                    Picker("Tipo", selection: $fileiras[i].cesto) {
-                                        Text("Prateleira").tag(false)
-                                        Text("Cesto").tag(true)
+                        Group {
+                            ForEach(fileiras.indices, id: \.self) { i in
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Label("Fileira \(i + 1)", systemImage: fileiras[i].cesto ? "basket" : "line.3.horizontal")
+                                            .font(.subheadline.weight(.semibold))
+                                        Spacer()
+                                        Picker("Tipo", selection: $fileiras[i].cesto) {
+                                            Text("Prateleira").tag(false)
+                                            Text("Cesto").tag(true)
+                                        }
+                                        .labelsHidden()
+                                        .pickerStyle(.menu)
                                     }
-                                    .labelsHidden()
-                                    .pickerStyle(.menu)
+                                    Stepper(value: $fileiras[i].garrafas, in: 1...24) {
+                                        Text("\(fileiras[i].garrafas) garrafa\(fileiras[i].garrafas == 1 ? "" : "s")")
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
-                                Stepper(value: $fileiras[i].garrafas, in: 1...24) {
-                                    Text("\(fileiras[i].garrafas) garrafa\(fileiras[i].garrafas == 1 ? "" : "s")")
-                                        .foregroundStyle(.secondary)
-                                }
+                                .padding(.vertical, 2)
                             }
-                            .padding(.vertical, 2)
-                        }
 
-                        Button("Adicionar prateleira", systemImage: "plus") {
-                            fileiras.append(FileiraConfig(garrafas: fileiras.last(where: { !$0.cesto })?.garrafas ?? 6, cesto: false))
+                            Button("Adicionar prateleira", systemImage: "plus") {
+                                fileiras.append(FileiraConfig(garrafas: fileiras.last(where: { !$0.cesto })?.garrafas ?? 6, cesto: false))
+                            }
+                            Button("Adicionar cesto", systemImage: "basket") {
+                                fileiras.append(FileiraConfig(garrafas: 4, cesto: true))
+                            }
+                            Button("Remover última fileira", systemImage: "minus", role: .destructive) {
+                                fileiras.removeLast()
+                            }
+                            .disabled(fileiras.count <= 1)
                         }
-                        Button("Adicionar cesto", systemImage: "basket") {
-                            fileiras.append(FileiraConfig(garrafas: 4, cesto: true))
-                        }
-                        Button("Remover última fileira", systemImage: "minus", role: .destructive) {
-                            fileiras.removeLast()
-                        }
-                        .disabled(fileiras.count <= 1)
+                        .conteudoClaro()
                     } header: {
                         Text("Fileiras (de cima para baixo)")
                     } footer: {
@@ -96,20 +102,26 @@ struct CellarFormView: View {
                     }
 
                     Section("Prévia") {
-                        miniatura
-                            .frame(maxWidth: .infinity)
-                            .listRowBackground(Color.clear)
+                        Group {
+                            miniatura
+                                .frame(maxWidth: .infinity)
+                                .listRowBackground(Color.clear)
+                        }
+                        .conteudoClaro()
                     }
 
                     if cellar != nil {
                         Section {
-                            Button("Apagar adega", role: .destructive) { confirmingDelete = true }
+                            Group {
+                                Button("Apagar adega", role: .destructive) { confirmingDelete = true }
+                            }
+                            .conteudoClaro()
                         } footer: {
                             Text("Os vinhos não são apagados; só deixam de ter lugar.")
                         }
                     }
                 }
-                .listRowBackground(Tema.cartao)
+                .listRowBackground(Tema.creme)
             }
             .fundoVinho()
             .navigationTitle(cellar == nil ? "Nova adega" : "Editar adega")

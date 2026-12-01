@@ -225,7 +225,27 @@ struct BottleSlot: View {
 
     private func garrafa(_ d: CGFloat) -> some View {
         ZStack {
-            if let wine {
+            if let wine, let dados = wine.bottleImage, let rotulo = ImagensAdega.rotulo(dados) {
+                let cor = wine.wineType.color
+                // medalhão: o rótulo do vinho, com a borda na cor do tipo
+                Circle()
+                    .fill(cor.mix(with: .black, by: 0.5))
+                Image(decorative: rotulo, scale: 1)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: d * 0.84, height: d * 0.84)
+                    .clipShape(Circle())
+                Circle()
+                    .strokeBorder(cor, lineWidth: max(2, d * 0.07))
+                Circle()
+                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                // brilho do vidro
+                Circle()
+                    .trim(from: 0.55, to: 0.72)
+                    .stroke(Color.white.opacity(0.45), style: StrokeStyle(lineWidth: max(1.5, d * 0.04), lineCap: .round))
+                    .padding(d * 0.1)
+            } else if let wine {
                 let cor = wine.wineType.color
                 // vidro da garrafa
                 Circle()
@@ -344,7 +364,17 @@ struct SideBottleSlot: View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             ZStack {
-                if let wine {
+                if let wine, let dados = wine.bottleImage, ImagensAdega.ehGarrafaEmPe(dados),
+                   let foto = ImagensAdega.garrafa(dados) {
+                    Image(decorative: foto, scale: 1)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: h, height: w)        // em pé, com as medidas trocadas…
+                        .rotationEffect(.degrees(90))      // …e girada: o gargalo fica à direita
+                        .frame(width: w, height: h)
+                        .shadow(color: .black.opacity(0.5), radius: 3, y: 2)
+                } else if let wine {
                     let cor = wine.wineType.color
                     SideBottleShape()
                         .fill(LinearGradient(colors: [cor.mix(with: .white, by: 0.22), cor, cor.mix(with: .black, by: 0.6)],

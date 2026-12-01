@@ -55,14 +55,18 @@ struct WineThumbnail: View {
 
 struct WineTypeBadge: View {
     let type: WineType
+    @Environment(\.colorScheme) private var esquema
+
+    /// no escuro, a cor do tipo fica mais clara para dar contraste (o tinto sumia no vidro fumê)
+    private var cor: Color { esquema == .dark ? type.color.mix(with: .white, by: 0.45) : type.color }
 
     var body: some View {
         Text(type.label)
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(type.color.opacity(0.22), in: Capsule())
-            .foregroundStyle(type.color)
+            .background(cor.opacity(esquema == .dark ? 0.18 : 0.22), in: Capsule())
+            .foregroundStyle(cor)
     }
 }
 
@@ -211,6 +215,8 @@ enum Tema {
     static let vinhoForte = Color(red: 0.55, green: 0.09, blue: 0.20)
     /// cor das estrelas (lê bem no claro e no escuro)
     static let estrela = Color(red: 0.86, green: 0.60, blue: 0.10)
+    /// vidro fumê (linhas das listas de Vinhos e Degustações, como o painel da adega)
+    static let vidroFume = Color.black.opacity(0.40)
     /// latão das prateleiras
     static let latao = Color(red: 0.72, green: 0.56, blue: 0.32)
 

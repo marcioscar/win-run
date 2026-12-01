@@ -8,6 +8,7 @@ struct AjustesView: View {
     @Query private var wines: [Wine]
     @Query private var cellars: [Cellar]
     @AppStorage("estiloGarrafa") private var estiloGarrafa = EstiloGarrafa.retrato.rawValue
+    @AppStorage("painelAdega") private var painelAdega = PainelAdega.vidro.rawValue
 
     // backup
     @State private var documento: BackupDocumento?
@@ -60,19 +61,22 @@ struct AjustesView: View {
 
                     Section {
                         Group {
-                            Picker("Garrafas nas prateleiras", selection: $estiloGarrafa) {
+                            Picker("Garrafas", selection: $estiloGarrafa) {
                                 ForEach(EstiloGarrafa.allCases) { estilo in
                                     Text(estilo.nome).tag(estilo.rawValue)
                                 }
                             }
-                            .pickerStyle(.inline)
-                            .labelsHidden()
+                            Picker("Painel", selection: $painelAdega) {
+                                ForEach(PainelAdega.allCases) { painel in
+                                    Text(painel.nome).tag(painel.rawValue)
+                                }
+                            }
                         }
                         .conteudoClaro()
                     } header: {
                         Text("Visual da adega")
                     } footer: {
-                        Text("Com a foto oficial do vinho, a garrafa mostra o rótulo. Retrato mostra o rótulo inteiro, mas cada fileira fica mais alta.")
+                        Text("Com a foto oficial do vinho, a garrafa mostra o rótulo. Retrato mostra o rótulo inteiro, mas cada fileira fica mais alta. Vidro deixa o painel transparente sobre o fundo bordô.")
                     }
 
                     Section {

@@ -14,6 +14,7 @@ struct ContentView: View {
                 TastingListView()
             }
         }
+        .tint(Tema.dourado)
     }
 }
 

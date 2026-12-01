@@ -14,6 +14,7 @@ struct RackView: View {
     var showEmptyHints = false
     var onTap: (_ row: Int, _ column: Int, _ placement: BottlePlacement?) -> Void
 
+    @AppStorage("painelAdega") private var painelRaw = PainelAdega.vidro.rawValue
     @AppStorage("estiloGarrafa") private var estiloRaw = EstiloGarrafa.retrato.rawValue
 
     // margens: fora do painel e dentro dele
@@ -31,6 +32,7 @@ struct RackView: View {
             RackGrid(cellar: cellar, highlightedWine: highlightedWine, selected: selected,
                      showEmptyHints: showEmptyHints, onTap: onTap,
                      slot: slot, cabeNaLargura: ideal >= 34,
+                     painel: PainelAdega(rawValue: painelRaw) ?? .vidro,
                      estilo: EstiloGarrafa(rawValue: estiloRaw) ?? .redondo)
         }
     }
@@ -45,6 +47,7 @@ private struct RackGrid: View {
     var onTap: (_ row: Int, _ column: Int, _ placement: BottlePlacement?) -> Void
     let slot: CGFloat
     let cabeNaLargura: Bool
+    var painel: PainelAdega = .vidro
     var estilo: EstiloGarrafa = .redondo
 
     static let larguraRotulo: CGFloat = 22
@@ -102,14 +105,14 @@ private struct RackGrid: View {
             }
         }
         .padding(RackView.margemInterna)
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, painel.claro ? .light : .dark)
         .frame(maxWidth: cabeNaLargura ? .infinity : nil, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(LinearGradient(colors: [Tema.creme, Tema.cremeAdega],
+                .fill(LinearGradient(colors: painel.fundo,
                                      startPoint: .top, endPoint: .bottom))
                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Tema.latao.opacity(0.55), lineWidth: 1.5))
+                    .strokeBorder(painel.borda, lineWidth: 1.5))
                 .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
         )
         .padding(RackView.margemExterna)
@@ -232,6 +235,7 @@ enum EstiloGarrafa: String, CaseIterable, Identifiable {
 
 /// Um lugar da prateleira: garrafa (com o rótulo, se houver foto oficial; senão na cor do vinho) ou vazio.
 struct BottleSlot: View {
+    @Environment(\.colorScheme) private var esquema
     let wine: Wine?
     var estilo: EstiloGarrafa = .redondo
     var isSelected = false
@@ -269,7 +273,7 @@ struct BottleSlot: View {
                     .frame(width: s.width - 2 * borda + 1, height: s.height - 2 * borda + 1)
                     .clipShape(forma(CGSize(width: s.width - 2 * borda, height: s.height - 2 * borda)))
                 f.stroke(cor, lineWidth: borda).padding(borda / 2)
-                f.stroke(Color.black.opacity(0.12), lineWidth: 1)
+                f.stroke(Color.tinta(esquema).opacity(0.12), lineWidth: 1)
                 // reflexo do vidro
                 LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .topLeading, endPoint: .center)
                     .clipShape(f)
@@ -290,15 +294,15 @@ struct BottleSlot: View {
                     .frame(width: d * 0.12, height: d * 0.12)
                     .offset(x: -d * 0.2, y: -s.height * 0.22)
             } else {
-                f.fill(Color.black.opacity(0.05))
+                f.fill(Color.tinta(esquema).opacity(0.06))
                 f.stroke(
-                    showEmptyHint ? Tema.vinhoForte.opacity(0.8) : Color.black.opacity(0.14),
+                    showEmptyHint ? (esquema == .light ? Tema.vinhoForte : Tema.dourado).opacity(0.8) : Color.tinta(esquema).opacity(0.14),
                     style: StrokeStyle(lineWidth: showEmptyHint ? 1.5 : 1, dash: showEmptyHint ? [3, 3] : [])
                 )
                 if showEmptyHint {
                     Image(systemName: "plus")
                         .font(.system(size: d * 0.3, weight: .bold))
-                        .foregroundStyle(Tema.vinhoForte)
+                        .foregroundStyle(esquema == .light ? Tema.vinhoForte : Tema.dourado)
                 }
             }
 
@@ -327,9 +331,10 @@ struct BottleSlot: View {
 
 /// Fundo do cesto: moldura aramada com grade fina.
 private struct CestoAramado: View {
+    @Environment(\.colorScheme) private var esquema
     var body: some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(Color.black.opacity(0.025))
+            .fill(Color.tinta(esquema).opacity(0.03))
             .overlay {
                 GeometryReader { geo in
                     Path { p in
@@ -340,7 +345,7 @@ private struct CestoAramado: View {
                             x += 14
                         }
                     }
-                    .stroke(Color.black.opacity(0.07), lineWidth: 1)
+                    .stroke(Color.tinta(esquema).opacity(0.08), lineWidth: 1)
                 }
             }
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -377,6 +382,7 @@ struct SideBottleShape: Shape {
 
 /// Um lugar do cesto: garrafa deitada (na cor do vinho, com rótulo) ou vazio.
 struct SideBottleSlot: View {
+    @Environment(\.colorScheme) private var esquema
     let wine: Wine?
     var isSelected = false
     var isHighlighted = false
@@ -421,15 +427,15 @@ struct SideBottleSlot: View {
                         .position(x: w * 0.34, y: h * 0.16)
                     SideBottleShape().stroke(Color.white.opacity(0.18), lineWidth: 1)
                 } else {
-                    SideBottleShape().fill(Color.black.opacity(0.05))
+                    SideBottleShape().fill(Color.tinta(esquema).opacity(0.06))
                     SideBottleShape().stroke(
-                        showEmptyHint ? Tema.vinhoForte.opacity(0.8) : Color.black.opacity(0.14),
+                        showEmptyHint ? (esquema == .light ? Tema.vinhoForte : Tema.dourado).opacity(0.8) : Color.tinta(esquema).opacity(0.14),
                         style: StrokeStyle(lineWidth: showEmptyHint ? 1.5 : 1, dash: showEmptyHint ? [3, 3] : [])
                     )
                     if showEmptyHint {
                         Image(systemName: "plus")
                             .font(.caption2.weight(.bold))
-                            .foregroundStyle(Tema.vinhoForte)
+                            .foregroundStyle(esquema == .light ? Tema.vinhoForte : Tema.dourado)
                     }
                 }
 
@@ -450,5 +456,49 @@ struct SideBottleSlot: View {
         .scaleEffect(isSelected ? 1.05 : 1)
         .animation(.spring(duration: 0.25), value: isSelected)
         .animation(.easeInOut(duration: 0.2), value: isDimmed)
+    }
+}
+
+
+// MARK: - Painel da adega
+
+/// Cor de "tinta" para desenhar sobre o painel: escura no claro, clara no escuro.
+extension Color {
+    static func tinta(_ esquema: ColorScheme) -> Color { esquema == .light ? .black : .white }
+}
+
+/// Aparência do painel da adega (escolha em Ajustes).
+enum PainelAdega: String, CaseIterable, Identifiable {
+    case vidro, areia, couro, creme
+
+    var id: String { rawValue }
+
+    var nome: String {
+        switch self {
+        case .vidro: "Vidro (transparente)"
+        case .areia: "Areia (bege)"
+        case .couro: "Couro (marrom)"
+        case .creme: "Creme (claro)"
+        }
+    }
+
+    /// painel claro → números e contornos escuros
+    var claro: Bool { self == .areia || self == .creme }
+
+    var fundo: [Color] {
+        switch self {
+        case .vidro: [Color.white.opacity(0.10), Color.white.opacity(0.04)]
+        case .areia: [Color(red: 0.84, green: 0.76, blue: 0.65), Color(red: 0.76, green: 0.67, blue: 0.55)]
+        case .couro: [Color(red: 0.42, green: 0.24, blue: 0.17), Color(red: 0.30, green: 0.16, blue: 0.12)]
+        case .creme: [Tema.creme, Tema.cremeAdega]
+        }
+    }
+
+    var borda: Color {
+        switch self {
+        case .vidro: Color.white.opacity(0.16)
+        case .areia, .creme: Tema.latao.opacity(0.6)
+        case .couro: Tema.latao.opacity(0.5)
+        }
     }
 }

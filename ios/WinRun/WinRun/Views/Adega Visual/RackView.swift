@@ -111,6 +111,14 @@ private struct RackGrid: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(LinearGradient(colors: painel.fundo,
                                      startPoint: .top, endPoint: .bottom))
+                .overlay {
+                    // reflexo do vidro: brilho diagonal sutil no alto
+                    if painel == .vidro {
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .fill(LinearGradient(colors: [.white.opacity(0.10), .white.opacity(0.02), .clear],
+                                                 startPoint: .topLeading, endPoint: UnitPoint(x: 0.6, y: 0.35)))
+                    }
+                }
                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .strokeBorder(painel.borda, lineWidth: 1.5))
                 .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
@@ -475,19 +483,22 @@ enum PainelAdega: String, CaseIterable, Identifiable {
 
     var nome: String {
         switch self {
-        case .vidro: "Vidro (transparente)"
+        case .vidro: "Vidro fumê"
         case .areia: "Areia (bege)"
         case .couro: "Couro (marrom)"
         case .creme: "Creme (claro)"
         }
     }
 
+    /// intensidade do vidro fumê (opacidade do preto em cima e embaixo)
+    static var fume: (topo: Double, base: Double) = (0.38, 0.55)
+
     /// painel claro → números e contornos escuros
     var claro: Bool { self == .areia || self == .creme }
 
     var fundo: [Color] {
         switch self {
-        case .vidro: [Color.white.opacity(0.19), Color.white.opacity(0.10)]
+        case .vidro: [Color.black.opacity(Self.fume.topo), Color.black.opacity(Self.fume.base)]
         case .areia: [Color(red: 0.84, green: 0.76, blue: 0.65), Color(red: 0.76, green: 0.67, blue: 0.55)]
         case .couro: [Color(red: 0.42, green: 0.24, blue: 0.17), Color(red: 0.30, green: 0.16, blue: 0.12)]
         case .creme: [Tema.creme, Tema.cremeAdega]
@@ -496,7 +507,7 @@ enum PainelAdega: String, CaseIterable, Identifiable {
 
     var borda: Color {
         switch self {
-        case .vidro: Color.white.opacity(0.28)
+        case .vidro: Color.white.opacity(0.20)
         case .areia, .creme: Tema.latao.opacity(0.6)
         case .couro: Tema.latao.opacity(0.5)
         }

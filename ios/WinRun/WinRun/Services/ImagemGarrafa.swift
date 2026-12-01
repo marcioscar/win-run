@@ -12,11 +12,16 @@ nonisolated enum ImagemGarrafa {
     /// - Páginas do Vivino só valem se o endereço for deste vinho (ver `paginaVivinoConfere`).
     /// - `paginaComFoto` é a página que a IA indicou como sendo deste vinho (loja ou produtor).
     /// Melhor ficar sem foto do que mostrar a garrafa de outro vinho.
-    static func buscar(nome: String, produtor: String, paginaComFoto: String?, outrasPaginas: [String]) async -> Data? {
+    static func buscar(nome: String, produtor: String, extras: [String] = [], paginaComFoto: String?,
+                       outrasPaginas: [String], procurarNoVivino: Bool = true) async -> Data? {
         let urls = ([paginaComFoto] + outrasPaginas)
             .compactMap { $0.flatMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) } }
             .filter { $0.scheme == "https" || $0.scheme == "http" }
-        let vivino = urls.filter { ehVivino($0) && paginaVivinoConfere($0, nome: nome, produtor: produtor) }
+        var vivino = urls.filter { ehVivino($0) && paginaVivinoConfere($0, nome: nome, produtor: produtor, extras: extras) }
+        // nenhuma página do Vivino que confere nas fontes: procura no próprio Vivino (grátis)
+        if vivino.isEmpty, procurarNoVivino {
+            vivino = await buscarNoVivino(nome: nome, produtor: produtor, extras: extras)
+        }
         let confiavel = paginaComFoto
             .flatMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) }
             .flatMap { ehVivino($0) ? nil : $0 }
@@ -51,17 +56,46 @@ nonisolated enum ImagemGarrafa {
 
     static func ehVivino(_ url: URL) -> Bool { url.host()?.contains("vivino.com") == true }
 
+    /// palavras que não identificam o vinho (aparecem em nomes de vinícolas e em endereços)
+    private static let genericas: Set<String> = [
+        "bodegas", "bodega", "vinicola", "vinhos", "vinho", "vinos", "vino", "vini", "winery", "wines", "wine",
+        "estate", "estates", "cellars", "cellar", "chateau", "domaine", "domaines", "tenuta", "cantina", "cantine",
+        "quinta", "herdade", "casa", "familia", "hermanos", "sa", "ltda", "de", "del", "la", "le", "los", "las",
+        "di", "da", "do", "das", "dos", "du", "des", "el", "y", "e", "et", "and", "the", "of",
+    ]
+
     /// O endereço do Vivino traz produtor + nome do vinho (ex.: /en/catena-malbec/w/1873).
-    /// Vale se todo o nome do vinho está no endereço e o endereço não tem palavra que não seja
-    /// do nome ou do produtor ("catena-zapata-d-v-catena-malbec-malbec" não é "Catena Malbec").
-    static func paginaVivinoConfere(_ url: URL, nome: String, produtor: String) -> Bool {
+    /// Vale se (1) toda palavra do endereço é do nome, do produtor, da uva ou da região deste vinho —
+    /// "catena-zapata-d-v-catena-malbec-malbec" não é "Catena Malbec" por causa do "d v" — e
+    /// (2) pelo menos metade das palavras próprias do nome está no endereço.
+    static func paginaVivinoConfere(_ url: URL, nome: String, produtor: String, extras: [String] = []) -> Bool {
         let partes = url.pathComponents
         guard let i = partes.firstIndex(of: "w"), i > 0 else { return false }
-        let doEndereco = palavras(partes[i - 1])
-        let doNome = palavras(nome)
-        let permitidas = Set(doNome + palavras(produtor))
+        let doEndereco = Set(palavras(partes[i - 1])).subtracting(genericas)
+        let doNome = Set(palavras(nome)).subtracting(genericas)
+        let permitidas = Set(palavras(([nome, produtor] + extras).joined(separator: " ")))
         guard !doNome.isEmpty, !doEndereco.isEmpty else { return false }
-        return Set(doNome).isSubset(of: Set(doEndereco)) && Set(doEndereco).isSubset(of: permitidas)
+        let doNomeNoEndereco = doNome.intersection(doEndereco).count
+        return doEndereco.isSubset(of: permitidas) && doNomeNoEndereco * 2 >= doNome.count
+    }
+
+    /// Procura o vinho na busca do próprio Vivino e devolve as páginas que conferem com ele.
+    static func buscarNoVivino(nome: String, produtor: String, extras: [String] = []) async -> [URL] {
+        var achadas: [URL] = []
+        for consulta in [nome, "\(nome) \(produtor)"] where achadas.isEmpty {
+            var c = URLComponents(string: "https://www.vivino.com/search/wines")!
+            c.queryItems = [URLQueryItem(name: "q", value: consulta)]
+            guard let url = c.url, let html = await baixarTexto(url) else { continue }
+            let links = capturas(#"href="(/[^"]*/w/\d+)"#, em: html)
+            for link in links {
+                guard let pagina = URL(string: "https://www.vivino.com" + link),
+                      paginaVivinoConfere(pagina, nome: nome, produtor: produtor, extras: extras),
+                      !achadas.contains(pagina) else { continue }
+                achadas.append(pagina)
+                if achadas.count == 2 { break }
+            }
+        }
+        return achadas
     }
 
     /// minúsculas, sem acento, só letras e números

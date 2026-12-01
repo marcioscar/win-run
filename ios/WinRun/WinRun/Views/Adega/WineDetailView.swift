@@ -328,13 +328,16 @@ struct WineDetailView: View {
             } else {
                 WineThumbnail(wine: wine, size: 110)
             }
-            if wine.bottleImage == nil, !wine.sources.isEmpty {
+            if wine.bottleImage == nil {
                 Button {
                     Task {
                         buscandoFoto = true
                         defer { buscandoFoto = false }
-                        await wine.buscarFotoOficial(paginaComFoto: nil, paginas: wine.sources)
-                        if wine.bottleImage == nil { erroFoto = "Não achei a foto da garrafa nas fontes salvas. Tente Atualizar preços e avaliações." }
+                        erroFoto = nil
+                        let achou = await wine.buscarFotoOficial(paginaComFoto: nil, paginas: wine.sources, usarIA: true)
+                        if !achou {
+                            erroFoto = "Não encontrei uma foto confiável desta garrafa (prefiro não mostrar a de outro vinho). Confira se o nome e o produtor estão completos."
+                        }
                     }
                 } label: {
                     if buscandoFoto {

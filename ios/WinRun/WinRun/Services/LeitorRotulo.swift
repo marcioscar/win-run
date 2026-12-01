@@ -72,6 +72,33 @@ nonisolated enum LeitorRotulo {
         return try await executar(conteudo: conteudo, pesquisar: true)
     }
 
+    /// Consulta pequena (até 2 buscas): só acha a página deste vinho no Vivino, para pegar a foto da garrafa.
+    static func acharPaginaVivino(nome: String, produtor: String, safra: Int?) async throws -> String? {
+        let prompt = """
+        Faça uma busca na web por "\(nome) \(produtor) vivino" e encontre a página deste vinho no Vivino \
+        (endereço vivino.com com /w/ e um número).
+
+        Vinho: \(nome)
+        Produtor: \(produtor.isEmpty ? "(não informado)" : produtor)
+        Safra: \(safra.map(String.init) ?? "(não informada)")
+
+        Só devolva a URL se for exatamente este vinho; outro rótulo da mesma vinícola não serve (nesse caso devolva vazio).
+        """
+        let schema: [String: Any] = [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["paginaVivino"],
+            "properties": ["paginaVivino": ["type": "string", "description": "URL da página do vinho no Vivino, ou vazio"]],
+        ]
+        var busca = buscaWeb
+        busca["max_uses"] = 2
+        let dados = try await AnthropicAPI.gerarJSON(conteudo: [["type": "text", "text": prompt]],
+                                                     schema: schema, esforco: "low", ferramentas: [busca])
+        struct Resposta: Decodable { let paginaVivino: String }
+        let url = try JSONDecoder().decode(Resposta.self, from: dados).paginaVivino
+        return url.isEmpty ? nil : url
+    }
+
     private static func executar(conteudo: [[String: Any]], pesquisar: Bool) async throws -> RotuloLido {
         let dados = try await AnthropicAPI.gerarJSON(
             conteudo: conteudo,
@@ -220,12 +247,26 @@ extension Wine {
         researchedAt = .now
     }
 
+    /// uva, região e país ajudam a conferir se a página do Vivino é deste vinho
+    var palavrasExtras: [String] { [grape, region, country, classification] }
+
     /// Busca a foto oficial da garrafa (se ainda não tem uma). Só aceita página que confere com este vinho.
-    func buscarFotoOficial(paginaComFoto: String?, paginas: [String]) async {
-        guard bottleImage == nil, paginaComFoto != nil || !paginas.isEmpty else { return }
-        if let imagem = await ImagemGarrafa.buscar(nome: name, produtor: producer,
+    /// Ordem: fontes salvas → busca no Vivino (grátis) → se `usarIA`, consulta pequena à IA para achar a página no Vivino.
+    @discardableResult
+    func buscarFotoOficial(paginaComFoto: String?, paginas: [String], usarIA: Bool = false) async -> Bool {
+        guard bottleImage == nil else { return true }
+        if let imagem = await ImagemGarrafa.buscar(nome: name, produtor: producer, extras: palavrasExtras,
                                                     paginaComFoto: paginaComFoto, outrasPaginas: paginas) {
             bottleImage = imagem
+            return true
         }
+        guard usarIA, ChaveAnthropic.configurada,
+              let pagina = try? await LeitorRotulo.acharPaginaVivino(nome: name, produtor: producer, safra: vintage),
+              let imagem = await ImagemGarrafa.buscar(nome: name, produtor: producer, extras: palavrasExtras,
+                                                       paginaComFoto: nil, outrasPaginas: [pagina], procurarNoVivino: false)
+        else { return false }
+        bottleImage = imagem
+        if !sources.contains(pagina) { sources.append(pagina) }
+        return true
     }
 }

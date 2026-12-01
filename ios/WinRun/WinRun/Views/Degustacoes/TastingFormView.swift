@@ -120,6 +120,8 @@ struct TastingFormView: View {
                 .listRowBackground(Tema.creme)
             }
             .fundoVinho()
+            .scrollDismissesKeyboard(.interactively)
+            .botaoOKTeclado()
             .navigationTitle(isNew ? "Nova degustação" : "Degustação")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

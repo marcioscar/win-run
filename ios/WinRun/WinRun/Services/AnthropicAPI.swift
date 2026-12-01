@@ -37,7 +37,7 @@ nonisolated enum AnthropicAPI {
     // MARK: - Testar chave
 
     /// Confere se a chave é aceita (lista modelos — não gasta créditos).
-    static func testarChave(_ chave: String) async throws {
+    @concurrent static func testarChave(_ chave: String) async throws {
         var request = URLRequest(url: urlModelos, timeoutInterval: 20)
         aplicarCabecalhos(&request, chave: chave)
         let (dados, resposta) = try await URLSession.shared.data(for: request)
@@ -48,7 +48,7 @@ nonisolated enum AnthropicAPI {
 
     /// Envia uma mensagem e devolve o texto final (o JSON da saída estruturada).
     /// Com busca na web, a API pode pausar o turno (`pause_turn`); nesse caso continuamos a conversa.
-    static func gerarJSON(conteudo: [[String: Any]], schema: [String: Any], esforco: String,
+    @concurrent static func gerarJSON(conteudo: [[String: Any]], schema: [String: Any], esforco: String,
                           ferramentas: [[String: Any]]?) async throws -> Data {
         guard let chave = ChaveAnthropic.valor, !chave.isEmpty else { throw Erro.semChave }
 

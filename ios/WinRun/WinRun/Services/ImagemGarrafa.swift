@@ -12,7 +12,7 @@ nonisolated enum ImagemGarrafa {
     /// - Páginas do Vivino só valem se o endereço for deste vinho (ver `paginaVivinoConfere`).
     /// - `paginaComFoto` é a página que a IA indicou como sendo deste vinho (loja ou produtor).
     /// Melhor ficar sem foto do que mostrar a garrafa de outro vinho.
-    static func buscar(nome: String, produtor: String, extras: [String] = [], paginaComFoto: String?,
+    @concurrent static func buscar(nome: String, produtor: String, extras: [String] = [], paginaComFoto: String?,
                        outrasPaginas: [String], procurarNoVivino: Bool = true) async -> Data? {
         let urls = ([paginaComFoto] + outrasPaginas)
             .compactMap { $0.flatMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) } }
@@ -80,7 +80,7 @@ nonisolated enum ImagemGarrafa {
     }
 
     /// Procura o vinho na busca do próprio Vivino e devolve as páginas que conferem com ele.
-    static func buscarNoVivino(nome: String, produtor: String, extras: [String] = []) async -> [URL] {
+    @concurrent static func buscarNoVivino(nome: String, produtor: String, extras: [String] = []) async -> [URL] {
         var achadas: [URL] = []
         for consulta in [nome, "\(nome) \(produtor)"] where achadas.isEmpty {
             var c = URLComponents(string: "https://www.vivino.com/search/wines")!
@@ -156,14 +156,14 @@ nonisolated enum ImagemGarrafa {
         return r
     }
 
-    private static func baixar(_ url: URL, limite: Int) async -> Data? {
+    @concurrent private static func baixar(_ url: URL, limite: Int) async -> Data? {
         guard let (dados, resposta) = try? await URLSession.shared.data(for: requisicao(url)),
               (resposta as? HTTPURLResponse)?.statusCode == 200,
               dados.count <= limite else { return nil }
         return dados
     }
 
-    private static func baixarTexto(_ url: URL) async -> String? {
+    @concurrent private static func baixarTexto(_ url: URL) async -> String? {
         guard let dados = await baixar(url, limite: 4_000_000) else { return nil }
         return String(data: dados, encoding: .utf8) ?? String(data: dados, encoding: .isoLatin1)
     }

@@ -240,3 +240,20 @@ extension View {
             .tint(Tema.vinhoForte)
     }
 }
+
+// MARK: - Teclado
+
+extension View {
+    /// Botão "OK" em cima do teclado (o teclado numérico não tem tecla para fechar).
+    func botaoOKTeclado() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("OK") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+                .fontWeight(.semibold)
+            }
+        }
+    }
+}

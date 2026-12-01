@@ -57,7 +57,11 @@ struct ConsultaView: View {
     @Query(sort: \Wine.name) private var vinhos: [Wine]
 
     @State private var texto = ""
-    @State private var precoLoja = ""
+    /// o preço digitado fica num objeto à parte: só o campo de preço se redesenha ao digitar
+    @State private var precoLoja = PrecoDigitado()
+    /// resultado da busca na adega e foto já decodificada (calculados uma vez, não a cada desenho)
+    @State private var achadosAdega: [Wine] = []
+    @State private var imagemResultado: UIImage?
     @State private var carregando: String?
     @State private var erro: String?
     @State private var resultado: ResultadoConsulta?
@@ -69,10 +73,10 @@ struct ConsultaView: View {
     @State private var confirmacao: String?
     @FocusState private var focoBusca: Bool
 
-    private var naAdega: [Wine] {
-        guard let r = resultado else { return [] }
-        return BuscaNaAdega.encontrar(nome: r.nome, produtor: r.produtor, codigo: r.codigo,
-                                      extras: [r.uva, r.origem, r.classificacao], em: vinhos)
+    private func atualizarAchados() {
+        guard let r = resultado else { achadosAdega = []; return }
+        achadosAdega = BuscaNaAdega.encontrar(nome: r.nome, produtor: r.produtor, codigo: r.codigo,
+                                              extras: [r.uva, r.origem, r.classificacao], em: vinhos)
     }
 
     var body: some View {
@@ -97,9 +101,15 @@ struct ConsultaView: View {
                 }
                 .padding(16)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.immediately)
             .fundoVinho()
             .navigationTitle("Consultar")
+            .onChange(of: resultado?.nome) { atualizarAchados() }
+            .onChange(of: resultado?.codigo) { atualizarAchados() }
+            .onChange(of: vinhos.count) { atualizarAchados() }
+            .onChange(of: resultado?.imagem) { _, dados in
+                imagemResultado = dados.flatMap { UIImage(data: $0) }
+            }
             .toolbar {
                 if resultado != nil || erro != nil {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -181,7 +191,7 @@ struct ConsultaView: View {
     private func cabecalho(_ r: ResultadoConsulta) -> some View {
         HStack(alignment: .top, spacing: 16) {
             Group {
-                if let dados = r.imagem, let imagem = UIImage(data: dados) {
+                if let imagem = imagemResultado {
                     Image(uiImage: imagem).resizable().scaledToFit()
                 } else if buscandoFoto {
                     ProgressView()
@@ -210,7 +220,7 @@ struct ConsultaView: View {
 
     @ViewBuilder
     private func adegaCartao(_ r: ResultadoConsulta) -> some View {
-        let achados = naAdega
+        let achados = achadosAdega
         VStack(alignment: .leading, spacing: 10) {
             Label("Na sua adega", systemImage: "square.grid.3x3.fill")
                 .font(.caption.weight(.semibold)).foregroundStyle(Tema.dourado)
@@ -261,21 +271,8 @@ struct ConsultaView: View {
             Label("Vale a pena?", systemImage: "hand.thumbsup")
                 .font(.caption.weight(.semibold)).foregroundStyle(Tema.dourado)
 
-            // preço da loja × preço médio
-            HStack {
-                Text("Preço na loja").font(.subheadline)
-                Spacer()
-                TextField("R$", text: $precoLoja)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 110)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-            }
-            if let medio = r.precoMedio {
-                LabeledContent("Preço médio no Brasil", value: "≈ \(Fmt.price(medio))").font(.subheadline)
-                if let loja = Fmt.parsePrice(precoLoja), loja > 0 { comparacao(loja: loja, medio: medio) }
-            }
+            // preço da loja × preço médio (subview própria: digitar não redesenha a tela toda)
+            PrecoLojaView(preco: precoLoja, medio: r.precoMedio)
             if !r.precoResumo.isEmpty {
                 Text(r.precoResumo).font(.caption).foregroundStyle(.secondary)
             }
@@ -307,22 +304,9 @@ struct ConsultaView: View {
         .cartaoVidro()
     }
 
-    private func comparacao(loja: Double, medio: Double) -> some View {
-        let diferenca = loja - medio
-        let pct = medio > 0 ? diferenca / medio * 100 : 0
-        let barato = diferenca < -0.5
-        let caro = pct > 10
-        let texto = abs(pct) < 3 ? "No preço médio do mercado"
-            : (barato ? "\(Fmt.price(-diferenca)) abaixo da média (\(Int(-pct.rounded()))% mais barato)"
-                      : "\(Fmt.price(diferenca)) acima da média (\(Int(pct.rounded()))% mais caro)")
-        return Label(texto, systemImage: barato ? "arrow.down.circle.fill" : (caro ? "arrow.up.circle.fill" : "equal.circle.fill"))
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(barato ? .green : (caro ? .orange : .secondary))
-    }
-
     @ViewBuilder
     private func acoes(_ r: ResultadoConsulta) -> some View {
-        let mesmo = naAdega.first { $0.vintage == r.safra || r.safra == nil }
+        let mesmo = achadosAdega.first { $0.vintage == r.safra || r.safra == nil }
         VStack(spacing: 10) {
             if let mesmo {
                 Button {
@@ -343,7 +327,7 @@ struct ConsultaView: View {
                     w.aplicarPesquisa(rotulo)
                     w.bottleImage = r.imagem
                     w.barcode = r.codigo ?? ""
-                    if let preco = Fmt.parsePrice(precoLoja), preco > 0 { w.notes = "Comprado por \(Fmt.price(preco))." }
+                    if let preco = Fmt.parsePrice(precoLoja.valor), preco > 0 { w.notes = "Comprado por \(Fmt.price(preco))." }
                     try? context.save()
                     vinhoAberto = w
                 } label: {
@@ -439,7 +423,7 @@ struct ConsultaView: View {
         resultado = nil
         erro = nil
         confirmacao = nil
-        precoLoja = ""
+        precoLoja.valor = ""
     }
 }
 
@@ -449,5 +433,60 @@ private extension View {
         padding(16)
             .background(Tema.vidroFume, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+    }
+}
+
+/// Preço digitado na loja (objeto observável: só quem lê `valor` se redesenha).
+@Observable
+final class PrecoDigitado {
+    var valor = ""
+}
+
+/// Campo "Preço na loja" com a comparação ao preço médio. Tem botão OK no teclado.
+private struct PrecoLojaView: View {
+    @Bindable var preco: PrecoDigitado
+    let medio: Double?
+    @FocusState private var foco: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Preço na loja").font(.subheadline)
+                Spacer()
+                TextField("R$", text: $preco.valor)
+                    .keyboardType(.decimalPad)
+                    .focused($foco)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 110)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            }
+            if let medio {
+                LabeledContent("Preço médio no Brasil", value: "≈ \(Fmt.price(medio))").font(.subheadline)
+                if let loja = Fmt.parsePrice(preco.valor), loja > 0 { comparacao(loja: loja, medio: medio) }
+            }
+        }
+        .toolbar {
+            if foco {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("OK") { foco = false }
+                        .fontWeight(.semibold)
+                }
+            }
+        }
+    }
+
+    private func comparacao(loja: Double, medio: Double) -> some View {
+        let diferenca = loja - medio
+        let pct = medio > 0 ? diferenca / medio * 100 : 0
+        let barato = diferenca < -0.5
+        let caro = pct > 10
+        let texto = abs(pct) < 3 ? "No preço médio do mercado"
+            : (barato ? "\(Fmt.price(-diferenca)) abaixo da média (\(Int(-pct.rounded()))% mais barato)"
+                      : "\(Fmt.price(diferenca)) acima da média (\(Int(pct.rounded()))% mais caro)")
+        return Label(texto, systemImage: barato ? "arrow.down.circle.fill" : (caro ? "arrow.up.circle.fill" : "equal.circle.fill"))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(barato ? .green : (caro ? .orange : .secondary))
     }
 }

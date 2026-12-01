@@ -180,6 +180,8 @@ struct WineFormView: View {
                 .listRowBackground(Tema.creme)
             }
             .fundoVinho()
+            .scrollDismissesKeyboard(.interactively)
+            .botaoOKTeclado()
             .navigationTitle(wine == nil ? "Novo vinho" : "Editar vinho")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -14,7 +14,7 @@ nonisolated enum OpenFoodFacts {
     private static let agente = "WinRun/1.0 (app pessoal de adega)"
 
     /// nil se o código não estiver na base (ou se a consulta falhar)
-    static func buscar(codigo: String) async -> ProdutoAberto? {
+    @concurrent static func buscar(codigo: String) async -> ProdutoAberto? {
         let numeros = codigo.filter(\.isNumber)
         guard (8...14).contains(numeros.count),
               let url = URL(string: "https://world.openfoodfacts.org/api/v2/product/\(numeros).json"
@@ -47,7 +47,7 @@ nonisolated enum OpenFoodFacts {
     }
 
     /// Baixa a foto do rótulo na maior resolução disponível (já reduzida para guardar).
-    static func baixarImagem(_ url: URL) async -> Data? {
+    @concurrent static func baixarImagem(_ url: URL) async -> Data? {
         // ".../front_es.4.400.jpg" → ".../front_es.4.full.jpg" (original); se falhar, usa a de 400 px
         let texto = url.absoluteString
         let original = texto.replacingOccurrences(of: #"\.(\d+)\.(100|200|400)\.jpg$"#, with: ".$1.full.jpg",

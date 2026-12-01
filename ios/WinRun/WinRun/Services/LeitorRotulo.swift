@@ -58,7 +58,7 @@ nonisolated enum LeitorRotuloErro: LocalizedError {
 /// Lê rótulos e pesquisa vinhos com o Claude (direto na API da Anthropic, com a chave de quem usa o app).
 nonisolated enum LeitorRotulo {
     /// Foto do rótulo → o Claude lê e pesquisa ficha, preços e críticas na web (~30–60 s).
-    static func ler(jpeg: Data) async throws -> RotuloLido {
+    @concurrent static func ler(jpeg: Data) async throws -> RotuloLido {
         let conteudo: [[String: Any]] = [
             ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]],
             ["type": "text", "text": promptPesquisa],
@@ -67,7 +67,7 @@ nonisolated enum LeitorRotulo {
     }
 
     /// Vinho já cadastrado (sem foto) → pesquisa ficha, preços e avaliações pelo nome.
-    static func pesquisar(nome: String, produtor: String, safra: Int?) async throws -> RotuloLido {
+    @concurrent static func pesquisar(nome: String, produtor: String, safra: Int?) async throws -> RotuloLido {
         let conteudo: [[String: Any]] = [
             ["type": "text", "text": promptPorNome(nome: nome, produtor: produtor, safra: safra)],
         ]
@@ -75,7 +75,7 @@ nonisolated enum LeitorRotulo {
     }
 
     /// Consulta pequena (até 2 buscas): só acha a página deste vinho no Vivino, para pegar a foto da garrafa.
-    static func acharPaginaVivino(nome: String, produtor: String, safra: Int?) async throws -> String? {
+    @concurrent static func acharPaginaVivino(nome: String, produtor: String, safra: Int?) async throws -> String? {
         let prompt = """
         Faça uma busca na web por "\(nome) \(produtor) vivino" e encontre a página deste vinho no Vivino \
         (endereço vivino.com com /w/ e um número).
@@ -101,7 +101,7 @@ nonisolated enum LeitorRotulo {
         return url.isEmpty ? nil : url
     }
 
-    private static func executar(conteudo: [[String: Any]], pesquisar: Bool) async throws -> RotuloLido {
+    @concurrent private static func executar(conteudo: [[String: Any]], pesquisar: Bool) async throws -> RotuloLido {
         let dados = try await AnthropicAPI.gerarJSON(
             conteudo: conteudo,
             schema: schema,

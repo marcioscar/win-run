@@ -7,6 +7,7 @@ struct AjustesView: View {
     @Environment(\.modelContext) private var context
     @Query private var wines: [Wine]
     @Query private var cellars: [Cellar]
+    @AppStorage("estiloGarrafa") private var estiloGarrafa = EstiloGarrafa.retrato.rawValue
 
     // backup
     @State private var documento: BackupDocumento?
@@ -51,6 +52,20 @@ struct AjustesView: View {
                     Text("Chave da API da Anthropic")
                 } footer: {
                     Text("A IA lê o rótulo e pesquisa o vinho usando a sua chave; cada pesquisa completa custa alguns centavos de dólar na sua conta. A chave fica só no Keychain deste iPhone.")
+                }
+
+                Section {
+                    Picker("Garrafas nas prateleiras", selection: $estiloGarrafa) {
+                        ForEach(EstiloGarrafa.allCases) { estilo in
+                            Text(estilo.nome).tag(estilo.rawValue)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } header: {
+                    Text("Visual da adega")
+                } footer: {
+                    Text("Com a foto oficial do vinho, a garrafa mostra o rótulo. Retrato mostra o rótulo inteiro, mas cada fileira fica mais alta.")
                 }
 
                 Section {

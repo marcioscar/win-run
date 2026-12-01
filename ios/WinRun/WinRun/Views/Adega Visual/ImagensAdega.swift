@@ -21,23 +21,26 @@ enum ImagensAdega {
         return Double(g.height) / Double(g.width) >= 1.8
     }
 
-    /// Um quadrado com o rótulo (para o medalhão das prateleiras).
-    static func rotulo(_ dados: Data) -> CGImage? {
-        memorizar(dados, "rotulo") {
+    /// O rótulo recortado no formato do lugar da prateleira (`proporcao` = altura ÷ largura; 1 = quadrado).
+    static func rotulo(_ dados: Data, proporcao: CGFloat = 1) -> CGImage? {
+        memorizar(dados, "rotulo-\(proporcao)") {
             guard let g = decodificar(dados) else { return nil }
             let w = CGFloat(g.width), h = CGFloat(g.height)
-            let lado: CGFloat
+            var largura: CGFloat
             let centroY: CGFloat
             if h / w >= 1.8 {
                 // garrafa em pé: o rótulo costuma ficar entre 45% e 80% da altura, com o nome na parte de cima
-                lado = w * 0.9
-                centroY = h * 0.55
+                largura = w * 0.9
+                centroY = h * (proporcao > 1 ? 0.6 : 0.55)
             } else {
-                // já é um rótulo/foto: quadrado do centro
-                lado = min(w, h)
+                // já é um rótulo/foto: recorte do centro
+                largura = min(w, h / proporcao)
                 centroY = h / 2
             }
-            let recorte = CGRect(x: (w - lado) / 2, y: max(0, min(h - lado, centroY - lado / 2)), width: lado, height: lado)
+            var altura = largura * proporcao
+            if altura > h { altura = h; largura = h / proporcao }
+            let recorte = CGRect(x: (w - largura) / 2, y: max(0, min(h - altura, centroY - altura / 2)),
+                                 width: largura, height: altura)
             return g.cropping(to: recorte.integral)
         }
     }

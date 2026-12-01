@@ -14,6 +14,8 @@ struct RackView: View {
     var showEmptyHints = false
     var onTap: (_ row: Int, _ column: Int, _ placement: BottlePlacement?) -> Void
 
+    @AppStorage("estiloGarrafa") private var estiloRaw = EstiloGarrafa.retrato.rawValue
+
     // margens: fora do painel e dentro dele
     static let margemExterna: CGFloat = 12
     static let margemInterna: CGFloat = 14
@@ -28,7 +30,8 @@ struct RackView: View {
             let slot = min(88, max(34, ideal))
             RackGrid(cellar: cellar, highlightedWine: highlightedWine, selected: selected,
                      showEmptyHints: showEmptyHints, onTap: onTap,
-                     slot: slot, cabeNaLargura: ideal >= 34)
+                     slot: slot, cabeNaLargura: ideal >= 34,
+                     estilo: EstiloGarrafa(rawValue: estiloRaw) ?? .redondo)
         }
     }
 }
@@ -42,6 +45,7 @@ private struct RackGrid: View {
     var onTap: (_ row: Int, _ column: Int, _ placement: BottlePlacement?) -> Void
     let slot: CGFloat
     let cabeNaLargura: Bool
+    var estilo: EstiloGarrafa = .redondo
 
     static let larguraRotulo: CGFloat = 22
     private var gap: CGFloat { (slot * 0.2).rounded() }
@@ -141,10 +145,10 @@ private struct RackGrid: View {
                 ForEach(0..<cellar.size(ofRow: r), id: \.self) { c in
                     let p = porLugar["\(r)-\(c)"]
                     let e = estado(p)
-                    BottleSlot(wine: p?.wine, isSelected: e.selecionada, isHighlighted: e.destacada,
+                    BottleSlot(wine: p?.wine, estilo: estilo, isSelected: e.selecionada, isHighlighted: e.destacada,
                                isDimmed: e.apagada, showEmptyHint: showEmptyHints)
-                        .frame(width: slot, height: slot)
-                        .contentShape(Circle())
+                        .frame(width: slot, height: slot * estilo.proporcao)
+                        .contentShape(Rectangle())
                         .onTapGesture { onTap(r, c, p) }
                         .accessibilityElement()
                         .accessibilityLabel(rotuloAcessivel(r, c, p))
@@ -208,9 +212,28 @@ private struct RackGrid: View {
     }
 }
 
-/// Um lugar da adega: garrafa (círculo na cor do vinho) ou vazio.
+/// Formato das garrafas nas prateleiras (escolha em Ajustes).
+enum EstiloGarrafa: String, CaseIterable, Identifiable {
+    case redondo, quadrado, retrato
+
+    var id: String { rawValue }
+
+    var nome: String {
+        switch self {
+        case .redondo: "Redondo (fundo da garrafa)"
+        case .quadrado: "Quadrado (mais rótulo)"
+        case .retrato: "Retrato (rótulo inteiro)"
+        }
+    }
+
+    /// altura ÷ largura do lugar
+    var proporcao: CGFloat { self == .retrato ? 1.45 : 1 }
+}
+
+/// Um lugar da prateleira: garrafa (com o rótulo, se houver foto oficial; senão na cor do vinho) ou vazio.
 struct BottleSlot: View {
     let wine: Wine?
+    var estilo: EstiloGarrafa = .redondo
     var isSelected = false
     var isHighlighted = false
     var isDimmed = false
@@ -218,53 +241,57 @@ struct BottleSlot: View {
 
     var body: some View {
         GeometryReader { geo in
-            garrafa(geo.size.width)
+            garrafa(geo.size)
         }
-        .aspectRatio(1, contentMode: .fit)
+        .aspectRatio(1 / estilo.proporcao, contentMode: .fit)
     }
 
-    private func garrafa(_ d: CGFloat) -> some View {
-        ZStack {
-            if let wine, let dados = wine.bottleImage, let rotulo = ImagensAdega.rotulo(dados) {
+    private func forma(_ s: CGSize) -> AnyShape {
+        switch estilo {
+        case .redondo: AnyShape(Circle())
+        case .quadrado, .retrato: AnyShape(RoundedRectangle(cornerRadius: s.width * 0.2, style: .continuous))
+        }
+    }
+
+    private func garrafa(_ s: CGSize) -> some View {
+        let d = s.width
+        let f = forma(s)
+        let borda = max(2, d * 0.07)
+        return ZStack {
+            if let wine, let dados = wine.bottleImage, let rotulo = ImagensAdega.rotulo(dados, proporcao: estilo.proporcao) {
                 let cor = wine.wineType.color
-                // medalhão: o rótulo do vinho, com a borda na cor do tipo
-                Circle()
-                    .fill(cor.mix(with: .black, by: 0.5))
+                // o rótulo do vinho, com a borda na cor do tipo
+                f.fill(cor.mix(with: .black, by: 0.5))
                 Image(decorative: rotulo, scale: 1)
                     .resizable()
                     .interpolation(.high)
                     .scaledToFill()
-                    .frame(width: d * 0.84, height: d * 0.84)
-                    .clipShape(Circle())
-                Circle()
-                    .strokeBorder(cor, lineWidth: max(2, d * 0.07))
-                Circle()
-                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
-                // brilho do vidro
-                Circle()
-                    .trim(from: 0.55, to: 0.72)
-                    .stroke(Color.white.opacity(0.45), style: StrokeStyle(lineWidth: max(1.5, d * 0.04), lineCap: .round))
-                    .padding(d * 0.1)
+                    .frame(width: s.width - 2 * borda + 1, height: s.height - 2 * borda + 1)
+                    .clipShape(forma(CGSize(width: s.width - 2 * borda, height: s.height - 2 * borda)))
+                f.stroke(cor, lineWidth: borda).padding(borda / 2)
+                f.stroke(Color.white.opacity(0.22), lineWidth: 1)
+                // reflexo do vidro
+                LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .topLeading, endPoint: .center)
+                    .clipShape(f)
+                    .allowsHitTesting(false)
             } else if let wine {
                 let cor = wine.wineType.color
                 // vidro da garrafa
-                Circle()
-                    .fill(RadialGradient(colors: [cor.mix(with: .white, by: 0.25), cor, cor.mix(with: .black, by: 0.6)],
-                                         center: UnitPoint(x: 0.35, y: 0.3), startRadius: 1, endRadius: d * 0.6))
+                f.fill(RadialGradient(colors: [cor.mix(with: .white, by: 0.25), cor, cor.mix(with: .black, by: 0.6)],
+                                      center: UnitPoint(x: 0.35, y: 0.3), startRadius: 1, endRadius: max(s.width, s.height) * 0.6))
                 // fundo côncavo da garrafa
                 Circle()
                     .fill(cor.mix(with: .black, by: 0.55))
-                    .padding(d * 0.28)
-                Circle()
-                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+                    .frame(width: d * 0.44, height: d * 0.44)
+                f.stroke(Color.white.opacity(0.18), lineWidth: 1)
                 // brilho
                 Circle()
                     .fill(.white.opacity(0.4))
                     .frame(width: d * 0.12, height: d * 0.12)
-                    .offset(x: -d * 0.2, y: -d * 0.22)
+                    .offset(x: -d * 0.2, y: -s.height * 0.22)
             } else {
-                Circle().fill(Color.black.opacity(0.5))
-                Circle().strokeBorder(
+                f.fill(Color.black.opacity(0.5))
+                f.stroke(
                     showEmptyHint ? Color.accentColor.opacity(0.9) : Color.white.opacity(0.10),
                     style: StrokeStyle(lineWidth: showEmptyHint ? 1.5 : 1, dash: showEmptyHint ? [3, 3] : [])
                 )
@@ -276,23 +303,21 @@ struct BottleSlot: View {
             }
 
             if isSelected {
-                Circle()
-                    .stroke(dourado, lineWidth: max(3, d * 0.06))
+                f.stroke(dourado, lineWidth: max(3, d * 0.06))
                     .padding(-d * 0.07)
                     .shadow(color: dourado.opacity(0.9), radius: 6)
             } else if isHighlighted {
-                Circle()
-                    .stroke(dourado, lineWidth: max(2.5, d * 0.05))
+                f.stroke(dourado, lineWidth: max(2.5, d * 0.05))
                     .padding(-d * 0.07)
                     .phaseAnimator([false, true]) { anel, fase in
                         anel
-                            .scaleEffect(fase ? 1.12 : 1)
+                            .scaleEffect(fase ? 1.1 : 1)
                             .opacity(fase ? 0.35 : 1)
                     } animation: { _ in .easeInOut(duration: 0.9) }
             }
         }
         .opacity(isDimmed ? 0.28 : 1)
-        .scaleEffect(isSelected ? 1.1 : 1)
+        .scaleEffect(isSelected ? 1.08 : 1)
         .animation(.spring(duration: 0.25), value: isSelected)
         .animation(.easeInOut(duration: 0.2), value: isDimmed)
     }

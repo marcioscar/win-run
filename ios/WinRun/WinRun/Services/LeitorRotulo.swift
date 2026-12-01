@@ -29,6 +29,14 @@ nonisolated struct RotuloLido: Decodable, Sendable {
     let precoMedioBRL: Double?
     let precoResumo: String?
     let avaliacoes: [Avaliacao]?
+    let paginaVivino: String?
+    let paginaComFoto: String?
+
+    /// Páginas candidatas à foto da garrafa: a do Vivino indicada pela IA + as fontes
+    /// (o ImagemGarrafa só usa páginas do Vivino que conferem com este vinho).
+    var paginasParaFoto: [String] {
+        [paginaVivino].compactMap { $0 }.filter { !$0.isEmpty } + fontes
+    }
 
     var reviews: [ExpertReview] {
         (avaliacoes ?? []).map { ExpertReview(critic: $0.critico, score: $0.nota, comment: $0.comentario) }
@@ -99,6 +107,7 @@ nonisolated enum LeitorRotulo {
     4. Campo sem informação confiável fica vazio — vazio é melhor que palpite errado.
     5. Escreva tudo em português do Brasil, de forma curta e útil para quem vai abrir ou comprar a garrafa.
     6. Em "fontes", coloque as URLs que você realmente usou.
+    7. Foto da garrafa: faça logo no começo uma busca com o nome do vinho e a palavra vivino (ex.: "Catena Malbec vivino"; só acrescente o produtor se o nome sozinho for ambíguo). Coloque em paginaVivino a URL da página deste vinho no Vivino (endereço com /w/ e um número). Só use se for exatamente este vinho — outro rótulo da mesma vinícola (ex.: "Malbec Argentino" no lugar de "Catena Malbec") não serve; nesse caso deixe vazio. Em paginaComFoto, coloque a URL de uma página de loja ou do produtor que mostre a foto da garrafa deste vinho. Deixe vazio o que não encontrar.
     """
 
     private static let promptPesquisa = """
@@ -134,7 +143,8 @@ nonisolated enum LeitorRotulo {
           "additionalProperties": false,
           "required": ["ehVinho", "nome", "produtor", "safra", "tipo", "uva", "pais", "regiao", "classificacao",
                        "teorAlcoolico", "amadurecimento", "notasDegustacao", "harmonizacao", "temperaturaServico",
-                       "potencialGuarda", "pontuacoes", "sobre", "precoMedioBRL", "precoResumo", "avaliacoes", "fontes"],
+                       "potencialGuarda", "pontuacoes", "sobre", "precoMedioBRL", "precoResumo", "avaliacoes", "fontes",
+                       "paginaVivino", "paginaComFoto"],
           "properties": {
             "ehVinho": { "type": "boolean", "description": "true se a foto mostra o rótulo ou a garrafa de um vinho" },
             "nome": { "type": "string", "description": "nome do vinho, sem o produtor e sem a safra (ex.: \"Royal Gran Reserva\")" },
@@ -169,7 +179,9 @@ nonisolated enum LeitorRotulo {
                 }
               }
             },
-            "fontes": { "type": "array", "items": { "type": "string" }, "description": "URLs das páginas usadas na pesquisa (no máximo 6)" }
+            "fontes": { "type": "array", "items": { "type": "string" }, "description": "URLs das páginas usadas na pesquisa (no máximo 6)" },
+            "paginaVivino": { "type": "string", "description": "URL da página deste vinho no Vivino (vivino.com/.../w/...); vazio se não apareceu" },
+            "paginaComFoto": { "type": "string", "description": "URL de uma página (loja ou produtor) que mostra a foto da garrafa deste vinho; vazio se não achou" }
           }
         }
         """#
@@ -206,5 +218,14 @@ extension Wine {
         if !r.reviews.isEmpty { reviews = r.reviews }
         if !r.fontes.isEmpty { sources = r.fontes }
         researchedAt = .now
+    }
+
+    /// Busca a foto oficial da garrafa (se ainda não tem uma). Só aceita página que confere com este vinho.
+    func buscarFotoOficial(paginaComFoto: String?, paginas: [String]) async {
+        guard bottleImage == nil, paginaComFoto != nil || !paginas.isEmpty else { return }
+        if let imagem = await ImagemGarrafa.buscar(nome: name, produtor: producer,
+                                                    paginaComFoto: paginaComFoto, outrasPaginas: paginas) {
+            bottleImage = imagem
+        }
     }
 }

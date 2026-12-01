@@ -18,6 +18,8 @@ struct WineFormView: View {
     @State private var bottles: Int
     @State private var notes: String
     @State private var photo: Data?
+    @State private var bottleImage: Data?
+    @State private var buscandoFoto = false
 
     @State private var classification: String
     @State private var alcohol: String
@@ -53,6 +55,7 @@ struct WineFormView: View {
         _bottles = State(initialValue: wine?.bottles ?? 1)
         _notes = State(initialValue: wine?.notes ?? "")
         _photo = State(initialValue: wine?.photo)
+        _bottleImage = State(initialValue: wine?.bottleImage)
         _classification = State(initialValue: wine?.classification ?? "")
         _alcohol = State(initialValue: wine?.alcohol ?? "")
         _aging = State(initialValue: wine?.aging ?? "")
@@ -173,8 +176,30 @@ struct WineFormView: View {
 
     private var photoSection: some View {
         Section {
-            HStack {
+            HStack(spacing: 16) {
                 Spacer()
+                // foto oficial da garrafa (encontrada na pesquisa)
+                if let bottleImage, let image = UIImage(data: bottleImage) {
+                    VStack(spacing: 4) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 200)
+                        Button("Remover", systemImage: "xmark.circle", role: .destructive) { self.bottleImage = nil }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Remover foto oficial")
+                    }
+                } else if buscandoFoto {
+                    VStack(spacing: 6) {
+                        ProgressView()
+                        Text("Buscando foto\nda garrafa…")
+                            .font(.caption2)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(width: 80, height: 200)
+                }
                 if let photo, let image = UIImage(data: photo) {
                     Image(uiImage: image)
                         .resizable()
@@ -262,6 +287,21 @@ struct WineFormView: View {
             let rotulo = try await LeitorRotulo.ler(jpeg: photo)
             aplicar(rotulo)
             rotuloPreenchido = true
+            if bottleImage == nil {
+                // a foto oficial vem depois (não trava o formulário)
+                Task {
+                    buscandoFoto = true
+                    defer { buscandoFoto = false }
+                    let nomeVinho = name.isEmpty ? rotulo.nome : name
+                    let produtorVinho = producer.isEmpty ? rotulo.produtor : producer
+                    if let imagem = await ImagemGarrafa.buscar(nome: nomeVinho, produtor: produtorVinho,
+                                                               paginaComFoto: rotulo.paginaComFoto,
+                                                               outrasPaginas: rotulo.paginasParaFoto),
+                       bottleImage == nil {
+                        bottleImage = imagem
+                    }
+                }
+            }
         } catch {
             erroRotulo = error.localizedDescription
         }
@@ -315,6 +355,7 @@ struct WineFormView: View {
         target.bottles = bottles
         target.notes = trim(notes)
         target.photo = photo
+        target.bottleImage = bottleImage
         target.classification = trim(classification)
         target.alcohol = trim(alcohol)
         target.aging = trim(aging)

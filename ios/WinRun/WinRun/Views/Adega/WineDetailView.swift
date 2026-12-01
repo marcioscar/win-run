@@ -14,6 +14,8 @@ struct WineDetailView: View {
     @State private var atualizando = false
     @State private var erroAtualizar: String?
     @State private var mostrandoAdega = false
+    @State private var buscandoFoto = false
+    @State private var erroFoto: String?
 
     private var sortedTastings: [Tasting] {
         wine.tastings.sorted { $0.date > $1.date }
@@ -277,6 +279,7 @@ struct WineDetailView: View {
         do {
             let resultado = try await LeitorRotulo.pesquisar(nome: wine.name, produtor: wine.producer, safra: wine.vintage)
             wine.aplicarPesquisa(resultado)
+            await wine.buscarFotoOficial(paginaComFoto: resultado.paginaComFoto, paginas: resultado.paginasParaFoto)
         } catch {
             erroAtualizar = error.localizedDescription
         }
@@ -309,7 +312,14 @@ struct WineDetailView: View {
 
     private var header: some View {
         VStack(spacing: 12) {
-            if let data = wine.photo, let image = UIImage(data: data) {
+            if let data = wine.bottleImage, let image = UIImage(data: data) {
+                // foto oficial da garrafa (fundo transparente fica bonito no tema escuro)
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxHeight: 300)
+                    .shadow(color: .black.opacity(0.6), radius: 12, y: 6)
+            } else if let data = wine.photo, let image = UIImage(data: data) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
@@ -317,6 +327,31 @@ struct WineDetailView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             } else {
                 WineThumbnail(wine: wine, size: 110)
+            }
+            if wine.bottleImage == nil, !wine.sources.isEmpty {
+                Button {
+                    Task {
+                        buscandoFoto = true
+                        defer { buscandoFoto = false }
+                        await wine.buscarFotoOficial(paginaComFoto: nil, paginas: wine.sources)
+                        if wine.bottleImage == nil { erroFoto = "Não achei a foto da garrafa nas fontes salvas. Tente Atualizar preços e avaliações." }
+                    }
+                } label: {
+                    if buscandoFoto {
+                        ProgressView()
+                    } else {
+                        Label("Buscar foto da garrafa", systemImage: "photo.badge.magnifyingglass")
+                            .font(.subheadline)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(buscandoFoto)
+                if let erroFoto {
+                    Text(erroFoto)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
             }
             VStack(spacing: 4) {
                 Text(wine.displayName)

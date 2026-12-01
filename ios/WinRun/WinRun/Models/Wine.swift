@@ -37,6 +37,8 @@ final class Wine {
     var bottles: Int = 0
     var notes: String = ""
     @Attribute(.externalStorage) var photo: Data?
+    /// foto "oficial" da garrafa encontrada na web (ex.: Vivino, com fundo transparente)
+    @Attribute(.externalStorage) var bottleImage: Data?
 
     // Ficha (normalmente preenchida pela IA)
     var classification: String = ""

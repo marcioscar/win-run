@@ -24,7 +24,16 @@ struct WineThumbnail: View {
 
     var body: some View {
         Group {
-            if let data = wine.photo, let image = UIImage(data: data) {
+            if let data = wine.bottleImage, let image = UIImage(data: data) {
+                // garrafa inteira, centralizada sobre um fundo na cor do tipo
+                ZStack {
+                    wine.wineType.color.opacity(0.16)
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .padding(size * 0.06)
+                }
+            } else if let data = wine.photo, let image = UIImage(data: data) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()

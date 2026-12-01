@@ -24,10 +24,10 @@ struct RackView: View {
 
         ScrollView([.horizontal, .vertical], showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                // letras das posições
+                // letras das posições (das prateleiras)
                 HStack(spacing: gap) {
                     Color.clear.frame(width: labelWidth, height: 1)
-                    ForEach(0..<cellar.columns, id: \.self) { c in
+                    ForEach(0..<cellar.maxShelfSize, id: \.self) { c in
                         Text(Cellar.columnLetter(c))
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -37,38 +37,11 @@ struct RackView: View {
                 .padding(.bottom, 8)
 
                 ForEach(0..<cellar.rows, id: \.self) { r in
-                    HStack(spacing: gap) {
-                        Text("\(r + 1)")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: labelWidth)
-                        ForEach(0..<cellar.columns, id: \.self) { c in
-                            let p = porLugar["\(r)-\(c)"]
-                            let destacada = p != nil && highlightedWine != nil
-                                && p?.wine?.persistentModelID == highlightedWine?.persistentModelID
-                            BottleSlot(
-                                wine: p?.wine,
-                                isSelected: p != nil && p?.persistentModelID == selected?.persistentModelID,
-                                isHighlighted: destacada,
-                                isDimmed: highlightedWine != nil && p != nil && !destacada,
-                                showEmptyHint: showEmptyHints
-                            )
-                            .frame(width: slot, height: slot)
-                            .contentShape(Circle())
-                            .onTapGesture { onTap(r, c, p) }
-                            .accessibilityElement()
-                            .accessibilityLabel(rotuloAcessivel(r, c, p))
-                            .accessibilityAddTraits(.isButton)
-                        }
+                    if cellar.isBasket(r) {
+                        cesto(r, porLugar)
+                    } else {
+                        prateleira(r, porLugar)
                     }
-                    // a prateleira
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(LinearGradient(colors: [Color(white: 0.30), Color(white: 0.14)],
-                                             startPoint: .top, endPoint: .bottom))
-                        .frame(width: CGFloat(cellar.columns) * slot + CGFloat(cellar.columns - 1) * gap + 8, height: 4)
-                        .padding(.leading, labelWidth + gap - 4)
-                        .padding(.top, 5)
-                        .padding(.bottom, 9)
                 }
             }
             .padding(18)
@@ -84,6 +57,96 @@ struct RackView: View {
             .padding()
         }
         .sensoryFeedback(.selection, trigger: selected?.persistentModelID)
+    }
+
+    /// largura total do desenho (a prateleira mais larga)
+    private var larguraUtil: CGFloat {
+        let n = CGFloat(max(cellar.maxShelfSize, 2))
+        return n * slot + (n - 1) * gap
+    }
+
+    private func estado(_ p: BottlePlacement?) -> (selecionada: Bool, destacada: Bool, apagada: Bool) {
+        let destacada = p != nil && highlightedWine != nil
+            && p?.wine?.persistentModelID == highlightedWine?.persistentModelID
+        return (p != nil && p?.persistentModelID == selected?.persistentModelID,
+                destacada,
+                highlightedWine != nil && p != nil && !destacada)
+    }
+
+    private func rotuloFileira(_ r: Int) -> some View {
+        Text("\(r + 1)")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .frame(width: labelWidth)
+    }
+
+    // MARK: - Prateleira (garrafas de frente)
+
+    private func prateleira(_ r: Int, _ porLugar: [String: BottlePlacement]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: gap) {
+                rotuloFileira(r)
+                ForEach(0..<cellar.size(ofRow: r), id: \.self) { c in
+                    let p = porLugar["\(r)-\(c)"]
+                    let e = estado(p)
+                    BottleSlot(wine: p?.wine, isSelected: e.selecionada, isHighlighted: e.destacada,
+                               isDimmed: e.apagada, showEmptyHint: showEmptyHints)
+                        .frame(width: slot, height: slot)
+                        .contentShape(Circle())
+                        .onTapGesture { onTap(r, c, p) }
+                        .accessibilityElement()
+                        .accessibilityLabel(rotuloAcessivel(r, c, p))
+                        .accessibilityAddTraits(.isButton)
+                }
+            }
+            // a prateleira (sempre na largura da adega)
+            RoundedRectangle(cornerRadius: 2)
+                .fill(LinearGradient(colors: [Color(white: 0.30), Color(white: 0.14)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: larguraUtil + 8, height: 4)
+                .padding(.leading, labelWidth + gap - 4)
+                .padding(.top, 5)
+                .padding(.bottom, 9)
+        }
+    }
+
+    // MARK: - Cesto (garrafas deitadas de lado)
+
+    private func cesto(_ r: Int, _ porLugar: [String: BottlePlacement]) -> some View {
+        let garrafaW = slot * 2 + gap
+        let garrafaH = slot * 0.72
+        let porLinha = max(1, Int((larguraUtil - 12 + gap) / (garrafaW + gap)))  // cabe dentro do cesto (com margem)
+        let total = cellar.size(ofRow: r)
+        let linhas = Int((Double(total) / Double(porLinha)).rounded(.up))
+
+        return HStack(alignment: .top, spacing: gap) {
+            rotuloFileira(r)
+                .padding(.top, 10)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(0..<linhas, id: \.self) { linha in
+                    HStack(spacing: gap) {
+                        ForEach(linha * porLinha ..< min(total, (linha + 1) * porLinha), id: \.self) { c in
+                            let p = porLugar["\(r)-\(c)"]
+                            let e = estado(p)
+                            SideBottleSlot(wine: p?.wine, isSelected: e.selecionada, isHighlighted: e.destacada,
+                                           isDimmed: e.apagada, showEmptyHint: showEmptyHints)
+                                .frame(width: garrafaW, height: garrafaH)
+                                .contentShape(Rectangle())
+                                .onTapGesture { onTap(r, c, p) }
+                                .accessibilityElement()
+                                .accessibilityLabel(rotuloAcessivel(r, c, p))
+                                .accessibilityAddTraits(.isButton)
+                        }
+                    }
+                }
+            }
+            .padding(10)
+            .frame(width: larguraUtil + 8, alignment: .leading)
+            .background(CestoAramado())
+            .padding(.leading, -4)
+        }
+        .padding(.top, 2)
+        .padding(.bottom, 12)
     }
 
     private func rotuloAcessivel(_ r: Int, _ c: Int, _ p: BottlePlacement?) -> String {
@@ -151,6 +214,126 @@ struct BottleSlot: View {
         }
         .opacity(isDimmed ? 0.28 : 1)
         .scaleEffect(isSelected ? 1.1 : 1)
+        .animation(.spring(duration: 0.25), value: isSelected)
+        .animation(.easeInOut(duration: 0.2), value: isDimmed)
+    }
+}
+
+// MARK: - Cesto
+
+/// Fundo do cesto: moldura aramada com grade fina.
+private struct CestoAramado: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(Color.white.opacity(0.03))
+            .overlay {
+                GeometryReader { geo in
+                    Path { p in
+                        var x: CGFloat = 12
+                        while x < geo.size.width {
+                            p.move(to: CGPoint(x: x, y: 4))
+                            p.addLine(to: CGPoint(x: x, y: geo.size.height - 4))
+                            x += 14
+                        }
+                    }
+                    .stroke(Color.white.opacity(0.06), lineWidth: 1)
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color(white: 0.55).opacity(0.45), lineWidth: 1.5))
+    }
+}
+
+/// Garrafa vista de lado (deitada no cesto), gargalo para a direita.
+struct SideBottleShape: Shape {
+    func path(in r: CGRect) -> Path {
+        let w = r.width, h = r.height, x = r.minX, y = r.minY, cy = r.midY
+        let fimCorpo = x + w * 0.62
+        let inicioGargalo = x + w * 0.80
+        let gargalo = h * 0.34
+        var p = Path()
+        p.move(to: CGPoint(x: x + h * 0.22, y: y))
+        p.addLine(to: CGPoint(x: fimCorpo, y: y))
+        p.addCurve(to: CGPoint(x: inicioGargalo, y: cy - gargalo / 2),
+                   control1: CGPoint(x: fimCorpo + w * 0.11, y: y),
+                   control2: CGPoint(x: inicioGargalo - w * 0.07, y: cy - gargalo / 2))
+        p.addLine(to: CGPoint(x: x + w - h * 0.08, y: cy - gargalo / 2))
+        p.addQuadCurve(to: CGPoint(x: x + w - h * 0.08, y: cy + gargalo / 2),
+                       control: CGPoint(x: x + w + h * 0.06, y: cy))
+        p.addLine(to: CGPoint(x: inicioGargalo, y: cy + gargalo / 2))
+        p.addCurve(to: CGPoint(x: fimCorpo, y: y + h),
+                   control1: CGPoint(x: inicioGargalo - w * 0.07, y: cy + gargalo / 2),
+                   control2: CGPoint(x: fimCorpo + w * 0.11, y: y + h))
+        p.addLine(to: CGPoint(x: x + h * 0.22, y: y + h))
+        p.addQuadCurve(to: CGPoint(x: x + h * 0.22, y: y), control: CGPoint(x: x - h * 0.1, y: cy))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Um lugar do cesto: garrafa deitada (na cor do vinho, com rótulo) ou vazio.
+struct SideBottleSlot: View {
+    let wine: Wine?
+    var isSelected = false
+    var isHighlighted = false
+    var isDimmed = false
+    var showEmptyHint = false
+
+    private let dourado = Color(red: 0.93, green: 0.75, blue: 0.33)
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            ZStack {
+                if let wine {
+                    let cor = wine.wineType.color
+                    SideBottleShape()
+                        .fill(LinearGradient(colors: [cor.mix(with: .white, by: 0.22), cor, cor.mix(with: .black, by: 0.6)],
+                                             startPoint: .top, endPoint: .bottom))
+                    // rótulo
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color(red: 0.95, green: 0.91, blue: 0.82).opacity(0.85))
+                        .frame(width: w * 0.26, height: h * 0.62)
+                        .position(x: w * 0.36, y: h / 2)
+                    // cápsula no gargalo
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(cor.mix(with: .black, by: 0.45))
+                        .frame(width: w * 0.11, height: h * 0.36)
+                        .position(x: w * 0.92, y: h / 2)
+                    // brilho do vidro
+                    Capsule()
+                        .fill(.white.opacity(0.28))
+                        .frame(width: w * 0.32, height: 2)
+                        .position(x: w * 0.34, y: h * 0.16)
+                    SideBottleShape().stroke(Color.white.opacity(0.18), lineWidth: 1)
+                } else {
+                    SideBottleShape().fill(Color.black.opacity(0.45))
+                    SideBottleShape().stroke(
+                        showEmptyHint ? Color.accentColor.opacity(0.9) : Color.white.opacity(0.12),
+                        style: StrokeStyle(lineWidth: showEmptyHint ? 1.5 : 1, dash: showEmptyHint ? [3, 3] : [])
+                    )
+                    if showEmptyHint {
+                        Image(systemName: "plus")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.tint)
+                    }
+                }
+
+                if isSelected {
+                    SideBottleShape()
+                        .stroke(dourado, lineWidth: 3)
+                        .shadow(color: dourado.opacity(0.9), radius: 6)
+                } else if isHighlighted {
+                    SideBottleShape()
+                        .stroke(dourado, lineWidth: 2.5)
+                        .phaseAnimator([false, true]) { contorno, fase in
+                            contorno.opacity(fase ? 0.3 : 1)
+                        } animation: { _ in .easeInOut(duration: 0.9) }
+                }
+            }
+        }
+        .opacity(isDimmed ? 0.28 : 1)
+        .scaleEffect(isSelected ? 1.05 : 1)
         .animation(.spring(duration: 0.25), value: isSelected)
         .animation(.easeInOut(duration: 0.2), value: isDimmed)
     }

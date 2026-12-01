@@ -6,8 +6,13 @@ import SwiftData
 final class Cellar {
     var name: String = ""
     var rows: Int = 6
+    /// tamanho padrão das fileiras (usado quando `rowSizes` não diz nada)
     var columns: Int = 8
     var createdAt: Date = Date.now
+    /// garrafas em cada fileira (a fileira 0 é a de cima)
+    var rowSizes: [Int] = []
+    /// tipo de cada fileira: "prateleira" (garrafa de frente) ou "cesto" (garrafas deitadas de lado)
+    var rowKindsRaw: [String] = []
 
     @Relationship(deleteRule: .cascade, inverse: \BottlePlacement.cellar)
     var placements: [BottlePlacement] = []
@@ -19,7 +24,24 @@ final class Cellar {
         self.createdAt = .now
     }
 
-    var capacity: Int { rows * columns }
+    func size(ofRow row: Int) -> Int {
+        row < rowSizes.count ? rowSizes[row] : columns
+    }
+
+    func isBasket(_ row: Int) -> Bool {
+        row < rowKindsRaw.count && rowKindsRaw[row] == "cesto"
+    }
+
+    var capacity: Int { (0..<rows).reduce(0) { $0 + size(ofRow: $1) } }
+
+    /// a prateleira mais larga (define a largura do desenho)
+    var maxShelfSize: Int {
+        (0..<rows).filter { !isBasket($0) }.map { size(ofRow: $0) }.max() ?? columns
+    }
+
+    func contains(row: Int, column: Int) -> Bool {
+        row >= 0 && row < rows && column >= 0 && column < size(ofRow: row)
+    }
 
     func placement(row: Int, column: Int) -> BottlePlacement? {
         placements.first { $0.row == row && $0.column == column }
@@ -31,7 +53,8 @@ final class Cellar {
     }
 
     func positionLabel(row: Int, column: Int) -> String {
-        "Fileira \(row + 1) · \(Cellar.columnLetter(column))"
+        if isBasket(row) { return "Cesto (fileira \(row + 1)) · \(column + 1)" }
+        return "Fileira \(row + 1) · \(Cellar.columnLetter(column))"
     }
 }
 

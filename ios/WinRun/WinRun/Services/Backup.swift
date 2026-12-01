@@ -25,6 +25,8 @@ nonisolated struct AdegaBackup: Codable, Sendable {
     var columns: Int
     var createdAt: Date
     var posicoes: [PosicaoBackup]
+    var rowSizes: [Int]?        // garrafas por fileira (backups antigos não têm)
+    var rowKinds: [String]?     // "prateleira" | "cesto"
 }
 
 nonisolated struct DegustacaoBackup: Codable, Sendable {
@@ -95,7 +97,8 @@ enum Backup {
                             guard let w = p.wine else { return nil }
                             return PosicaoBackup(row: p.row, column: p.column,
                                                  vinho: chave(name: w.name, producer: w.producer, vintage: w.vintage))
-                        })
+                        },
+                        rowSizes: c.rowSizes, rowKinds: c.rowKindsRaw)
         })
     }
 
@@ -170,10 +173,12 @@ enum Backup {
         for a in backup.adegas ?? [] where !nomesExistentes.contains(a.name.lowercased()) {
             let c = Cellar(name: a.name, rows: a.rows, columns: a.columns)
             c.createdAt = a.createdAt
+            c.rowSizes = a.rowSizes ?? []
+            c.rowKindsRaw = a.rowKinds ?? []
             context.insert(c)
             var ocupados = Set<String>()
             for pos in a.posicoes {
-                guard pos.row < a.rows, pos.column < a.columns,
+                guard c.contains(row: pos.row, column: pos.column),
                       ocupados.insert("\(pos.row)-\(pos.column)").inserted,
                       let w = porChave[pos.vinho], w.unplacedBottles > 0 else { continue }
                 let p = BottlePlacement(row: pos.row, column: pos.column)

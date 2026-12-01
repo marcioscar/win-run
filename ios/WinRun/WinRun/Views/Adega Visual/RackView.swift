@@ -487,7 +487,7 @@ enum PainelAdega: String, CaseIterable, Identifiable {
 
     var fundo: [Color] {
         switch self {
-        case .vidro: [Color.white.opacity(0.10), Color.white.opacity(0.04)]
+        case .vidro: [Color.white.opacity(0.19), Color.white.opacity(0.10)]
         case .areia: [Color(red: 0.84, green: 0.76, blue: 0.65), Color(red: 0.76, green: 0.67, blue: 0.55)]
         case .couro: [Color(red: 0.42, green: 0.24, blue: 0.17), Color(red: 0.30, green: 0.16, blue: 0.12)]
         case .creme: [Tema.creme, Tema.cremeAdega]
@@ -496,7 +496,7 @@ enum PainelAdega: String, CaseIterable, Identifiable {
 
     var borda: Color {
         switch self {
-        case .vidro: Color.white.opacity(0.16)
+        case .vidro: Color.white.opacity(0.28)
         case .areia, .creme: Tema.latao.opacity(0.6)
         case .couro: Tema.latao.opacity(0.5)
         }

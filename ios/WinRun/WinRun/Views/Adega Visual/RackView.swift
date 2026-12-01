@@ -14,49 +14,101 @@ struct RackView: View {
     var showEmptyHints = false
     var onTap: (_ row: Int, _ column: Int, _ placement: BottlePlacement?) -> Void
 
-    private let slot: CGFloat = 40
-    private let gap: CGFloat = 9
-    private let labelWidth: CGFloat = 22
+    // margens: fora do painel e dentro dele
+    static let margemExterna: CGFloat = 12
+    static let margemInterna: CGFloat = 14
+
+    var body: some View {
+        GeometryReader { geo in
+            let n = CGFloat(max(cellar.maxShelfSize, 2))
+            let rotulo = RackGrid.larguraRotulo
+            let disponivel = geo.size.width - 2 * Self.margemExterna - 2 * Self.margemInterna - rotulo
+            // garrafa + espaço (20% da garrafa) preenchendo a largura
+            let ideal = disponivel / (n * 1.2)
+            let slot = min(88, max(34, ideal))
+            RackGrid(cellar: cellar, highlightedWine: highlightedWine, selected: selected,
+                     showEmptyHints: showEmptyHints, onTap: onTap,
+                     slot: slot, cabeNaLargura: ideal >= 34)
+        }
+    }
+}
+
+/// O desenho da adega, com o tamanho da garrafa já calculado.
+private struct RackGrid: View {
+    let cellar: Cellar
+    var highlightedWine: Wine?
+    var selected: BottlePlacement?
+    var showEmptyHints: Bool
+    var onTap: (_ row: Int, _ column: Int, _ placement: BottlePlacement?) -> Void
+    let slot: CGFloat
+    let cabeNaLargura: Bool
+
+    static let larguraRotulo: CGFloat = 22
+    private var gap: CGFloat { (slot * 0.2).rounded() }
+    private var labelWidth: CGFloat { Self.larguraRotulo }
+    private var fonteRotulo: Font { .system(size: max(11, slot * 0.26), weight: .semibold) }
 
     var body: some View {
         let porLugar = Dictionary(cellar.placements.map { ("\($0.row)-\($0.column)", $0) },
                                   uniquingKeysWith: { primeiro, _ in primeiro })
 
-        ScrollView([.horizontal, .vertical], showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                // letras das posições (das prateleiras)
-                HStack(spacing: gap) {
-                    Color.clear.frame(width: labelWidth, height: 1)
-                    ForEach(0..<cellar.maxShelfSize, id: \.self) { c in
-                        Text(Cellar.columnLetter(c))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: slot)
+        Group {
+            if cabeNaLargura {
+                // se a adega inteira cabe na altura, as fileiras se espalham e preenchem a tela;
+                // se não cabe, rola na vertical
+                ViewThatFits(in: .vertical) {
+                    painel(porLugar, expandir: true)
+                    ScrollView(.vertical, showsIndicators: false) {
+                        painel(porLugar, expandir: false)
                     }
                 }
-                .padding(.bottom, 8)
+            } else {
+                ScrollView([.horizontal, .vertical], showsIndicators: false) {
+                    painel(porLugar, expandir: false)
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selected?.persistentModelID)
+    }
 
-                ForEach(0..<cellar.rows, id: \.self) { r in
+    private func painel(_ porLugar: [String: BottlePlacement], expandir: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // letras das posições (das prateleiras)
+            HStack(spacing: gap) {
+                Color.clear.frame(width: labelWidth, height: 1)
+                ForEach(0..<cellar.maxShelfSize, id: \.self) { c in
+                    Text(Cellar.columnLetter(c))
+                        .font(fonteRotulo)
+                        .foregroundStyle(.secondary)
+                        .frame(width: slot)
+                }
+            }
+            .padding(.bottom, slot * 0.2)
+
+            ForEach(0..<cellar.rows, id: \.self) { r in
+                Group {
                     if cellar.isBasket(r) {
                         cesto(r, porLugar)
                     } else {
                         prateleira(r, porLugar)
                     }
                 }
+                // ao expandir, cada fileira ganha uma fatia da altura e a garrafa "assenta" na prateleira
+                .frame(maxHeight: expandir ? .infinity : nil, alignment: .bottom)
             }
-            .padding(18)
-            .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(red: 0.13, green: 0.08, blue: 0.09),
-                                                  Color(red: 0.05, green: 0.03, blue: 0.04)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08)))
-                    .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
-            )
-            .padding()
         }
-        .sensoryFeedback(.selection, trigger: selected?.persistentModelID)
+        .padding(RackView.margemInterna)
+        .frame(maxWidth: cabeNaLargura ? .infinity : nil, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.13, green: 0.08, blue: 0.09),
+                                              Color(red: 0.05, green: 0.03, blue: 0.04)],
+                                     startPoint: .top, endPoint: .bottom))
+                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.08)))
+                .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
+        )
+        .padding(RackView.margemExterna)
     }
 
     /// largura total do desenho (a prateleira mais larga)
@@ -75,7 +127,7 @@ struct RackView: View {
 
     private func rotuloFileira(_ r: Int) -> some View {
         Text("\(r + 1)")
-            .font(.caption2.weight(.semibold))
+            .font(fonteRotulo)
             .foregroundStyle(.secondary)
             .frame(width: labelWidth)
     }
@@ -103,10 +155,10 @@ struct RackView: View {
             RoundedRectangle(cornerRadius: 2)
                 .fill(LinearGradient(colors: [Color(white: 0.30), Color(white: 0.14)],
                                      startPoint: .top, endPoint: .bottom))
-                .frame(width: larguraUtil + 8, height: 4)
+                .frame(width: larguraUtil + 8, height: max(4, slot * 0.08))
                 .padding(.leading, labelWidth + gap - 4)
-                .padding(.top, 5)
-                .padding(.bottom, 9)
+                .padding(.top, slot * 0.12)
+                .padding(.bottom, slot * 0.22)
         }
     }
 
@@ -115,14 +167,14 @@ struct RackView: View {
     private func cesto(_ r: Int, _ porLugar: [String: BottlePlacement]) -> some View {
         let garrafaW = slot * 2 + gap
         let garrafaH = slot * 0.72
-        let porLinha = max(1, Int((larguraUtil - 12 + gap) / (garrafaW + gap)))  // cabe dentro do cesto (com margem)
+        let porLinha = max(1, Int((larguraUtil - slot * 0.3 + gap) / (garrafaW + gap)))  // cabe dentro do cesto (com margem)
         let total = cellar.size(ofRow: r)
         let linhas = Int((Double(total) / Double(porLinha)).rounded(.up))
 
         return HStack(alignment: .top, spacing: gap) {
             rotuloFileira(r)
                 .padding(.top, 10)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: slot * 0.15) {
                 ForEach(0..<linhas, id: \.self) { linha in
                     HStack(spacing: gap) {
                         ForEach(linha * porLinha ..< min(total, (linha + 1) * porLinha), id: \.self) { c in
@@ -140,7 +192,7 @@ struct RackView: View {
                     }
                 }
             }
-            .padding(10)
+            .padding(slot * 0.22)
             .frame(width: larguraUtil + 8, alignment: .leading)
             .background(CestoAramado())
             .padding(.leading, -4)
@@ -165,24 +217,31 @@ struct BottleSlot: View {
     var showEmptyHint = false
 
     var body: some View {
+        GeometryReader { geo in
+            garrafa(geo.size.width)
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    private func garrafa(_ d: CGFloat) -> some View {
         ZStack {
             if let wine {
                 let cor = wine.wineType.color
                 // vidro da garrafa
                 Circle()
                     .fill(RadialGradient(colors: [cor.mix(with: .white, by: 0.25), cor, cor.mix(with: .black, by: 0.6)],
-                                         center: UnitPoint(x: 0.35, y: 0.3), startRadius: 1, endRadius: 24))
+                                         center: UnitPoint(x: 0.35, y: 0.3), startRadius: 1, endRadius: d * 0.6))
                 // fundo côncavo da garrafa
                 Circle()
                     .fill(cor.mix(with: .black, by: 0.55))
-                    .padding(11)
+                    .padding(d * 0.28)
                 Circle()
                     .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
                 // brilho
                 Circle()
                     .fill(.white.opacity(0.4))
-                    .frame(width: 5, height: 5)
-                    .offset(x: -8, y: -9)
+                    .frame(width: d * 0.12, height: d * 0.12)
+                    .offset(x: -d * 0.2, y: -d * 0.22)
             } else {
                 Circle().fill(Color.black.opacity(0.5))
                 Circle().strokeBorder(
@@ -191,20 +250,20 @@ struct BottleSlot: View {
                 )
                 if showEmptyHint {
                     Image(systemName: "plus")
-                        .font(.caption2.weight(.bold))
+                        .font(.system(size: d * 0.3, weight: .bold))
                         .foregroundStyle(.tint)
                 }
             }
 
             if isSelected {
                 Circle()
-                    .stroke(dourado, lineWidth: 3)
-                    .padding(-3)
+                    .stroke(dourado, lineWidth: max(3, d * 0.06))
+                    .padding(-d * 0.07)
                     .shadow(color: dourado.opacity(0.9), radius: 6)
             } else if isHighlighted {
                 Circle()
-                    .stroke(dourado, lineWidth: 2.5)
-                    .padding(-3)
+                    .stroke(dourado, lineWidth: max(2.5, d * 0.05))
+                    .padding(-d * 0.07)
                     .phaseAnimator([false, true]) { anel, fase in
                         anel
                             .scaleEffect(fase ? 1.12 : 1)

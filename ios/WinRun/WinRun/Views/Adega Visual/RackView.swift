@@ -128,23 +128,6 @@ private struct RackGrid: View {
                 highlightedWine != nil && p != nil && !destacada)
     }
 
-    /// plaquinha de latão com o número da fileira (presa na prateleira / no cesto)
-    private func plaquinha(_ r: Int) -> some View {
-        Text("\(r + 1)")
-            .font(.system(size: max(10, slot * 0.22), weight: .bold, design: .rounded))
-            .monospacedDigit()
-            .foregroundStyle(Color(red: 0.20, green: 0.12, blue: 0.05))
-            .padding(.horizontal, slot * 0.14)
-            .padding(.vertical, slot * 0.03)
-            .background(
-                Capsule().fill(LinearGradient(colors: [Color(red: 0.93, green: 0.80, blue: 0.55), Tema.latao],
-                                              startPoint: .top, endPoint: .bottom))
-            )
-            .overlay(Capsule().strokeBorder(Color.black.opacity(0.15), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.35), radius: 1.5, y: 1)
-            .accessibilityHidden(true)
-    }
-
     // MARK: - Prateleira (garrafas de frente)
 
     private func prateleira(_ r: Int, _ porLugar: [String: BottlePlacement]) -> some View {
@@ -169,7 +152,6 @@ private struct RackGrid: View {
                 .fill(LinearGradient(colors: [Tema.latao, Color(red: 0.48, green: 0.35, blue: 0.18)],
                                      startPoint: .top, endPoint: .bottom))
                 .frame(width: larguraUtil + 8, height: max(4, slot * 0.08))
-                .overlay(alignment: .leading) { plaquinha(r).offset(x: -2) }
                 .padding(.leading, -4)
                 .padding(.top, slot * 0.12)
                 .padding(.bottom, slot * 0.26)
@@ -207,7 +189,6 @@ private struct RackGrid: View {
             .padding(slot * 0.22)
             .frame(width: larguraUtil + 8, alignment: .leading)
             .background(CestoAramado())
-            .overlay(alignment: .bottomLeading) { plaquinha(r).offset(x: -2, y: slot * 0.1) }
             .padding(.leading, -4)
         }
         .padding(.top, 2)

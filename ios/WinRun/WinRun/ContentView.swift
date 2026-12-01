@@ -10,6 +10,9 @@ struct ContentView: View {
             Tab("Vinhos", systemImage: "wineglass") {
                 WineListView()
             }
+            Tab("Consultar", systemImage: "magnifyingglass") {
+                ConsultaView()
+            }
             Tab("Degustações", systemImage: "list.star") {
                 TastingListView()
             }

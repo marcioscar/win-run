@@ -31,6 +31,8 @@ nonisolated struct RotuloLido: Decodable, Sendable {
     let avaliacoes: [Avaliacao]?
     let paginaVivino: String?
     let paginaComFoto: String?
+    /// 1–2 frases para quem está na loja decidindo se compra
+    let dicaCompra: String?
 
     /// Páginas candidatas à foto da garrafa: a do Vivino indicada pela IA + as fontes
     /// (o ImagemGarrafa só usa páginas do Vivino que conferem com este vinho).
@@ -171,7 +173,7 @@ nonisolated enum LeitorRotulo {
           "required": ["ehVinho", "nome", "produtor", "safra", "tipo", "uva", "pais", "regiao", "classificacao",
                        "teorAlcoolico", "amadurecimento", "notasDegustacao", "harmonizacao", "temperaturaServico",
                        "potencialGuarda", "pontuacoes", "sobre", "precoMedioBRL", "precoResumo", "avaliacoes", "fontes",
-                       "paginaVivino", "paginaComFoto"],
+                       "paginaVivino", "paginaComFoto", "dicaCompra"],
           "properties": {
             "ehVinho": { "type": "boolean", "description": "true se a foto mostra o rótulo ou a garrafa de um vinho" },
             "nome": { "type": "string", "description": "nome do vinho, sem o produtor e sem a safra (ex.: \"Royal Gran Reserva\")" },
@@ -208,7 +210,8 @@ nonisolated enum LeitorRotulo {
             },
             "fontes": { "type": "array", "items": { "type": "string" }, "description": "URLs das páginas usadas na pesquisa (no máximo 6)" },
             "paginaVivino": { "type": "string", "description": "URL da página deste vinho no Vivino (vivino.com/.../w/...); vazio se não apareceu" },
-            "paginaComFoto": { "type": "string", "description": "URL de uma página (loja ou produtor) que mostra a foto da garrafa deste vinho; vazio se não achou" }
+            "paginaComFoto": { "type": "string", "description": "URL de uma página (loja ou produtor) que mostra a foto da garrafa deste vinho; vazio se não achou" },
+            "dicaCompra": { "type": "string", "description": "1–2 frases para quem está na loja decidindo se compra: qualidade pelo preço, até quanto vale pagar no Brasil e para que ocasião combina" }
           }
         }
         """#

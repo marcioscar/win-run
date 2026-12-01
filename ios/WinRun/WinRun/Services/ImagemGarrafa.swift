@@ -57,7 +57,7 @@ nonisolated enum ImagemGarrafa {
     static func ehVivino(_ url: URL) -> Bool { url.host()?.contains("vivino.com") == true }
 
     /// palavras que não identificam o vinho (aparecem em nomes de vinícolas e em endereços)
-    private static let genericas: Set<String> = [
+    static let genericas: Set<String> = [
         "bodegas", "bodega", "vinicola", "vinhos", "vinho", "vinos", "vino", "vini", "winery", "wines", "wine",
         "estate", "estates", "cellars", "cellar", "chateau", "domaine", "domaines", "tenuta", "cantina", "cantine",
         "quinta", "herdade", "casa", "familia", "hermanos", "sa", "ltda", "de", "del", "la", "le", "los", "las",

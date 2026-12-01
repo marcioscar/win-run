@@ -22,27 +22,87 @@ enum ImagensAdega {
     }
 
     /// O rótulo recortado no formato do lugar da prateleira (`proporcao` = altura ÷ largura; 1 = quadrado).
+    /// Na foto da garrafa em pé, localiza a faixa clara do rótulo e recorta só ela, centralizada.
     static func rotulo(_ dados: Data, proporcao: CGFloat = 1) -> CGImage? {
-        memorizar(dados, "rotulo-\(proporcao)") {
+        memorizar(dados, "rotulo-v3-\(proporcao)") {
             guard let g = decodificar(dados) else { return nil }
             let w = CGFloat(g.width), h = CGFloat(g.height)
-            var largura: CGFloat
-            let centroY: CGFloat
-            if h / w >= 1.8 {
-                // garrafa em pé: o rótulo costuma ficar entre 45% e 80% da altura, com o nome na parte de cima
-                largura = w * 0.9
-                centroY = h * (proporcao > 1 ? 0.6 : 0.55)
-            } else {
-                // já é um rótulo/foto: recorte do centro
-                largura = min(w, h / proporcao)
-                centroY = h / 2
+
+            guard h / w >= 1.8 else {
+                // já é um rótulo/foto: recorte do centro no formato pedido
+                let largura = min(w, h / proporcao), altura = largura * proporcao
+                return g.cropping(to: CGRect(x: (w - largura) / 2, y: (h - altura) / 2, width: largura, height: altura).integral)
             }
-            var altura = largura * proporcao
-            if altura > h { altura = h; largura = h / proporcao }
-            let recorte = CGRect(x: (w - largura) / 2, y: max(0, min(h - altura, centroY - altura / 2)),
-                                 width: largura, height: altura)
+
+            // garrafa em pé: faixa do rótulo (ou, se não achar, a região onde ele costuma ficar)
+            let faixa = faixaDoRotulo(g) ?? (h * 0.45 ... h * 0.72)
+            let alturaRotulo = faixa.upperBound - faixa.lowerBound
+            let larguraMax = w * 0.88                     // a garrafa ocupa quase toda a largura da foto
+
+            var altura = alturaRotulo
+            var largura = altura / proporcao
+            if largura > larguraMax {
+                // rótulo mais largo que o espaço: usa a largura toda e centraliza na faixa
+                largura = larguraMax
+                altura = largura * proporcao
+            }
+            // rótulo mais alto que o espaço (ex.: Catena): fica com a parte de cima, onde está o nome
+            let y = altura >= alturaRotulo
+                ? faixa.lowerBound + (alturaRotulo - altura) / 2
+                : faixa.lowerBound
+            let recorte = CGRect(x: (w - largura) / 2, y: max(0, min(h - altura, y)), width: largura, height: altura)
             return g.cropping(to: recorte.integral)
         }
+    }
+
+    /// Procura, de cima para baixo, a faixa mais alta de linhas claras no meio da garrafa (o papel do rótulo).
+    /// Devolve o intervalo em pixels (a partir do topo) ou nil se não houver uma faixa clara convincente.
+    static func faixaDoRotulo(_ g: CGImage) -> ClosedRange<CGFloat>? {
+        let colunas = 40
+        let linhas = max(80, Int(Double(colunas) * Double(g.height) / Double(g.width)))
+        var px = [UInt8](repeating: 0, count: colunas * linhas * 4)
+        guard let ctx = CGContext(data: &px, width: colunas, height: linhas, bitsPerComponent: 8, bytesPerRow: colunas * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.interpolationQuality = .medium
+        ctx.draw(g, in: CGRect(x: 0, y: 0, width: colunas, height: linhas))
+
+        // linha "clara": pelo menos 40% dos pontos do miolo da garrafa (20%–80% da largura) são claros
+        // (o texto escuro do rótulo ocupa só parte da linha; o vidro escuro ocupa a linha toda)
+        var clara = [Bool](repeating: false, count: linhas)
+        for l in 0..<linhas {
+            var claros = 0.0, n = 0.0
+            for c in (colunas * 2 / 10)..<(colunas * 8 / 10) {
+                let i = (l * colunas + c) * 4
+                let a = Double(px[i + 3])
+                guard a > 160 else { continue }
+                let r = Double(px[i]), gg = Double(px[i + 1]), b = Double(px[i + 2])
+                let luminancia = (0.299 * r + 0.587 * gg + 0.114 * b) / a   // desfaz o alfa pré-multiplicado
+                if luminancia > 0.6 { claros += 1 }
+                n += 1
+            }
+            clara[l] = n > 0 && claros / n >= 0.4
+        }
+        let tolerancia = max(3, linhas / 20)   // até ~5% da altura de "falha" (letras grandes e escuras)
+
+        // maior sequência de linhas claras, tolerando falhas curtas
+        var melhor: (Int, Int)? = nil
+        var inicio: Int? = nil, falhas = 0, ultimaClara = 0
+        for l in 0...linhas {
+            if l < linhas, clara[l] {
+                if inicio == nil { inicio = l }
+                falhas = 0; ultimaClara = l
+            } else if let i = inicio {
+                falhas += 1
+                if falhas > tolerancia || l == linhas {
+                    if (ultimaClara - i) > (melhor.map { $0.1 - $0.0 } ?? 0) { melhor = (i, ultimaClara) }
+                    inicio = nil; falhas = 0
+                }
+            }
+        }
+        guard let (a, b) = melhor, Double(b - a + 1) / Double(linhas) >= 0.08 else { return nil }
+        let escala = CGFloat(g.height) / CGFloat(linhas)
+        return (CGFloat(a) * escala) ... (CGFloat(b + 1) * escala)
     }
 
     private static func decodificar(_ dados: Data) -> CGImage? {

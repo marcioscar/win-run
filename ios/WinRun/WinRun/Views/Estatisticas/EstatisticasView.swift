@@ -35,7 +35,9 @@ struct EstatisticasView: View {
                         teorAlcoolico
                         barras("Por região", icone: "map", dados: top(agrupar { [$0.region] }, 8))
                         safras
+                        secaoDegustacoes
                         degustacoesPorMes
+                        ultimasDegustacoes
                         melhores
                     }
                     .padding(16)
@@ -43,6 +45,7 @@ struct EstatisticasView: View {
             }
             .fundoVinho()
             .navigationTitle("Estatísticas")
+            .navigationDestination(for: Wine.self) { WineDetailView(wine: $0) }
         }
     }
 
@@ -270,6 +273,121 @@ struct EstatisticasView: View {
                     Text("Da safra \(String(antiga)) à \(String(nova))").font(.caption).foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+
+    // MARK: - Degustações (o que você já bebeu)
+
+    private func agruparDegustacoes(_ chave: (Wine) -> String) -> [Item] {
+        var soma: [String: (nome: String, valor: Int)] = [:]
+        for d in degustacoes {
+            guard let w = d.wine else { continue }
+            let c = chave(w)
+            guard !c.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
+            let k = c.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            soma[k, default: (c, 0)].valor += 1
+        }
+        return soma.values.map { Item(nome: $0.nome, valor: $0.valor) }.sorted { $0.valor > $1.valor }
+    }
+
+    private var secaoDegustacoes: some View {
+        let vinhosDiferentes = Set(degustacoes.compactMap { $0.wine?.persistentModelID }).count
+        let gasto = degustacoes.compactMap(\.price).reduce(0, +)
+        let comPreco = degustacoes.filter { $0.price != nil }.count
+        let porNota = (1...5).map { n in (n, degustacoes.filter { $0.rating == n }.count) }
+        let lugares = Dictionary(grouping: degustacoes.map(\.place).filter { !$0.isEmpty }) { $0.lowercased() }
+            .max { $0.value.count < $1.value.count }
+
+        return secao("Degustações", icone: "wineglass") {
+            if degustacoes.isEmpty {
+                Text("Registre o que você bebe na aba Degustações para ver aqui.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                HStack(spacing: 10) {
+                    mini("\(degustacoes.count)", "degustações")
+                    mini("\(vinhosDiferentes)", "vinhos diferentes")
+                    mini(gasto > 0 ? Fmt.price(gasto).replacingOccurrences(of: ",00", with: "") : "—",
+                         comPreco < degustacoes.count && gasto > 0 ? "gasto (\(comPreco) com preço)" : "gasto")
+                }
+
+                if porNota.contains(where: { $0.1 > 0 }) {
+                    Text("Suas notas").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                    Chart(porNota, id: \.0) { nota, n in
+                        BarMark(x: .value("Nota", String(repeating: "★", count: nota)), y: .value("Vezes", n))
+                            .foregroundStyle(Tema.estrela.gradient)
+                            .cornerRadius(4)
+                            .annotation(position: .top) {
+                                if n > 0 { Text("\(n)").font(.caption2.weight(.semibold)).foregroundStyle(.secondary) }
+                            }
+                    }
+                    .chartYAxis(.hidden)
+                    .frame(height: 130)
+                }
+
+                let tipos = top(agruparDegustacoes { $0.wineType.label }, 5)
+                if !tipos.isEmpty {
+                    Text("O que você mais bebe").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                    graficoBarras(tipos)
+                }
+                let paises = top(agruparDegustacoes { $0.country }, 5)
+                if !paises.isEmpty {
+                    Text("De onde").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                    graficoBarras(paises)
+                }
+                if let lugar = lugares, lugar.value.count > 1 {
+                    Label("Onde mais bebe: \(lugar.value.first ?? "") (\(lugar.value.count)×)", systemImage: "mappin.and.ellipse")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func mini(_ valor: String, _ rotulo: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(valor).font(.headline.weight(.bold)).minimumScaleFactor(0.6).lineLimit(1)
+            Text(rotulo).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, minHeight: 58, alignment: .topLeading)
+        .padding(10)
+        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    // MARK: - Últimas degustações + histórico
+
+    private var ultimasDegustacoes: some View {
+        let ultimas = Array(degustacoes.suffix(5).reversed())
+        return secao("Últimas degustações", icone: "clock.arrow.circlepath") {
+            if ultimas.isEmpty {
+                Text("Nenhuma ainda.").font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(ultimas) { d in
+                if let w = d.wine {
+                    NavigationLink(value: w) {
+                        HStack(spacing: 12) {
+                            WineThumbnail(wine: w, size: 40)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(w.displayName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                Text(d.date.formatted(date: .abbreviated, time: .omitted)
+                                     + (d.place.isEmpty ? "" : " · \(d.place)"))
+                                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer()
+                            if d.rating > 0 { StarsLabel(rating: Double(d.rating), size: 10) }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            NavigationLink {
+                HistoricoDegustacoesView()
+            } label: {
+                Label("Ver histórico completo", systemImage: "list.bullet.rectangle")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Tema.dourado)
+            .foregroundStyle(Tema.vinhoEscuro)
+            .padding(.top, 4)
         }
     }
 

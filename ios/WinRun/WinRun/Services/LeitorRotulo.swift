@@ -67,11 +67,13 @@ nonisolated enum LeitorRotulo {
     }
 
     /// Vinho já cadastrado (sem foto) → pesquisa ficha, preços e avaliações pelo nome.
-    @concurrent static func pesquisar(nome: String, produtor: String, safra: Int?) async throws -> RotuloLido {
+    /// `vivinoConsultado`: quem chamou já procurou o preço no Vivino (e passa as ofertas, se achou)
+    @concurrent static func pesquisar(nome: String, produtor: String, safra: Int?,
+                                      vivinoConsultado: Bool = false, ofertasVivino: OfertasBrasil? = nil) async throws -> RotuloLido {
         // 1) preço real no Brasil pelo Vivino (grátis); se achar, a IA não gasta buscas com preço
-        var ofertas: OfertasBrasil?
-        if let pagina = await PrecoVivino.paginaConfirmada(nome: nome, produtor: produtor, candidatas: []) {
-            ofertas = await PrecoVivino.ofertas(pagina: pagina)
+        var ofertas = ofertasVivino
+        if !vivinoConsultado {
+            ofertas = await PrecoVivino.buscar(nome: nome, produtor: produtor)
         }
         var texto = promptPorNome(nome: nome, produtor: produtor, safra: safra)
         if let ofertas {

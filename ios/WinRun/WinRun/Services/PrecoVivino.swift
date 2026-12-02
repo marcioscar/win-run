@@ -68,6 +68,12 @@ nonisolated enum PrecoVivino {
             .trimmingCharacters(in: .whitespaces)
     }
 
+    /// Procura a página do vinho no Vivino (conferida pelo nome) e lê as ofertas brasileiras.
+    @concurrent static func buscar(nome: String, produtor: String, extras: [String] = [], candidatas: [String] = []) async -> OfertasBrasil? {
+        guard let pagina = await paginaConfirmada(nome: nome, produtor: produtor, extras: extras, candidatas: candidatas) else { return nil }
+        return await ofertas(pagina: pagina)
+    }
+
     /// Página do Vivino deste vinho que passa na conferência de nome (entre as candidatas ou na busca do Vivino).
     static func paginaConfirmada(nome: String, produtor: String, extras: [String] = [], candidatas: [String]) async -> String? {
         for c in candidatas {

@@ -66,6 +66,8 @@ struct ConsultaView: View {
     @State private var erro: String?
     @State private var resultado: ResultadoConsulta?
     @State private var buscandoFoto = false
+    /// preço do Vivino Brasil, mostrado enquanto a IA ainda pesquisa
+    @State private var precoRapido: OfertasBrasil?
 
     @State private var mostrandoCamera = false
     @State private var mostrandoLeitor = false
@@ -84,7 +86,10 @@ struct ConsultaView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     entrada
-                    if let carregando { carregandoView(carregando) }
+                    if let carregando {
+                        carregandoView(carregando)
+                        if let precoRapido { precoRapidoView(precoRapido) }
+                    }
                     if let erro {
                         Label(erro, systemImage: "exclamationmark.triangle")
                             .font(.footnote)
@@ -183,6 +188,18 @@ struct ConsultaView: View {
             }
             Spacer(minLength: 0)
         }
+        .cartaoVidro()
+    }
+
+    /// preço real das lojas (Vivino Brasil) enquanto a IA termina — dá para comparar já com o preço da prateleira
+    private func precoRapidoView(_ o: OfertasBrasil) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Preço no Brasil", systemImage: "tag")
+                .font(.caption.weight(.semibold)).foregroundStyle(Tema.dourado)
+            PrecoLojaView(preco: precoLoja, medio: o.mediana)
+            Text(o.resumo).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .cartaoVidro()
     }
 
@@ -368,7 +385,14 @@ struct ConsultaView: View {
 
     private func consultarNome(_ nome: String, produtor: String, safra: Int?, codigo: String?) async {
         await executar("Pesquisando \(nome)…") {
-            ResultadoConsulta(try await LeitorRotulo.pesquisar(nome: nome, produtor: produtor, safra: safra), codigo: codigo)
+            // primeiro o preço real no Vivino Brasil (grátis, poucos segundos): aparece enquanto a IA pesquisa o resto
+            carregando = "Procurando o preço de \(nome)…"
+            let ofertas = await PrecoVivino.buscar(nome: nome, produtor: produtor)
+            precoRapido = ofertas
+            carregando = "Pesquisando \(nome)…"
+            return ResultadoConsulta(try await LeitorRotulo.pesquisar(nome: nome, produtor: produtor, safra: safra,
+                                                                     vivinoConsultado: true, ofertasVivino: ofertas),
+                                     codigo: codigo)
         }
     }
 
@@ -377,6 +401,15 @@ struct ConsultaView: View {
         // já está na adega? mostra na hora, sem gastar nada
         if let meu = vinhos.first(where: { $0.barcode == codigo }) {
             resultado = ResultadoConsulta(meu)
+            // e confere o preço atual no Vivino Brasil (grátis), se o vinho tem a página do Vivino
+            let paginas = meu.sources.filter { URL(string: $0).map(ImagemGarrafa.ehVivino) ?? false }
+            if !paginas.isEmpty,
+               let o = await PrecoVivino.buscar(nome: meu.name, produtor: meu.producer, extras: meu.palavrasExtras,
+                                                candidatas: paginas),
+               resultado?.nome == meu.name {
+                resultado?.precoMedio = o.mediana
+                resultado?.precoResumo = o.resumo
+            }
             return
         }
         carregando = "Consultando o código…"
@@ -398,7 +431,8 @@ struct ConsultaView: View {
             return
         }
         carregando = mensagem
-        defer { carregando = nil }
+        precoRapido = nil
+        defer { carregando = nil; precoRapido = nil }
         do {
             var r = try await pesquisa()
             if r.imagem == nil, let vivo = resultado, vivo.nome == r.nome { r.imagem = vivo.imagem }
@@ -423,6 +457,7 @@ struct ConsultaView: View {
         resultado = nil
         erro = nil
         confirmacao = nil
+        precoRapido = nil
         precoLoja.valor = ""
     }
 }

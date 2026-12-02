@@ -14,6 +14,7 @@ struct WineDetailView: View {
     @State private var atualizando = false
     @State private var erroAtualizar: String?
     @State private var mostrandoAdega = false
+    @State private var atualizandoVivino = false
     @State private var buscandoFoto = false
     @State private var erroFoto: String?
 
@@ -281,6 +282,19 @@ struct WineDetailView: View {
                 }
                 .disabled(atualizando)
 
+                // preço real das lojas brasileiras no Vivino — sem IA, sem custo
+                if let paginaVivino {
+                    Button {
+                        Task { await atualizarPeloVivino(paginaVivino) }
+                    } label: {
+                        HStack {
+                            if atualizandoVivino { ProgressView() }
+                            Label("Atualizar preço pelo Vivino (grátis)", systemImage: "tag")
+                        }
+                    }
+                    .disabled(atualizandoVivino || atualizando)
+                }
+
                 if atualizando {
                     Text("Leva de 30 segundos a 1 minuto.")
                         .font(.footnote)
@@ -299,6 +313,27 @@ struct WineDetailView: View {
             if let data = wine.researchedAt {
                 Text("Pesquisado em \(data.formatted(date: .abbreviated, time: .omitted)). Preços mudam; atualize antes de comprar.")
             }
+        }
+    }
+
+    /// página do Vivino deste vinho entre as fontes (conferida pelo nome)
+    private var paginaVivino: String? {
+        wine.sources.first { fonte in
+            guard let u = URL(string: fonte), ImagemGarrafa.ehVivino(u) else { return false }
+            return ImagemGarrafa.paginaVivinoConfere(u, nome: wine.name, produtor: wine.producer, extras: wine.palavrasExtras)
+        }
+    }
+
+    private func atualizarPeloVivino(_ pagina: String) async {
+        atualizandoVivino = true
+        erroAtualizar = nil
+        defer { atualizandoVivino = false }
+        if let ofertas = await PrecoVivino.ofertas(pagina: pagina) {
+            wine.priceBRL = ofertas.mediana
+            wine.priceSummary = ofertas.resumo
+            wine.researchedAt = .now
+        } else {
+            erroAtualizar = "O Vivino Brasil não tem ofertas deste vinho agora."
         }
     }
 

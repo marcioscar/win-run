@@ -25,9 +25,9 @@ nonisolated struct RotuloLido: Decodable, Sendable {
     let potencialGuarda: String
     let pontuacoes: String
     let sobre: String
-    let fontes: [String]
-    let precoMedioBRL: Double?
-    let precoResumo: String?
+    var fontes: [String]
+    var precoMedioBRL: Double?
+    var precoResumo: String?
     let avaliacoes: [Avaliacao]?
     let paginaVivino: String?
     let paginaComFoto: String?
@@ -68,10 +68,17 @@ nonisolated enum LeitorRotulo {
 
     /// Vinho já cadastrado (sem foto) → pesquisa ficha, preços e avaliações pelo nome.
     @concurrent static func pesquisar(nome: String, produtor: String, safra: Int?) async throws -> RotuloLido {
-        let conteudo: [[String: Any]] = [
-            ["type": "text", "text": promptPorNome(nome: nome, produtor: produtor, safra: safra)],
-        ]
-        return try await executar(conteudo: conteudo, pesquisar: true)
+        // 1) preço real no Brasil pelo Vivino (grátis); se achar, a IA não gasta buscas com preço
+        var ofertas: OfertasBrasil?
+        if let pagina = await PrecoVivino.paginaConfirmada(nome: nome, produtor: produtor, candidatas: []) {
+            ofertas = await PrecoVivino.ofertas(pagina: pagina)
+        }
+        var texto = promptPorNome(nome: nome, produtor: produtor, safra: safra)
+        if let ofertas {
+            texto += "\n\nO preço no Brasil já foi obtido (\(ofertas.resumo)). Não pesquise preço: deixe precoMedioBRL null e precoResumo vazio, e use as buscas para a ficha e as avaliações."
+        }
+        let conteudo: [[String: Any]] = [["type": "text", "text": texto]]
+        return try await executar(conteudo: conteudo, pesquisar: true, maxBuscas: ofertas == nil ? 8 : 5, ofertas: ofertas)
     }
 
     /// Consulta pequena (até 2 buscas): só acha a página deste vinho no Vivino, para pegar a foto da garrafa.
@@ -101,15 +108,33 @@ nonisolated enum LeitorRotulo {
         return url.isEmpty ? nil : url
     }
 
-    @concurrent private static func executar(conteudo: [[String: Any]], pesquisar: Bool) async throws -> RotuloLido {
+    @concurrent private static func executar(conteudo: [[String: Any]], pesquisar: Bool, maxBuscas: Int = 8,
+                                             ofertas ofertasPrevias: OfertasBrasil? = nil) async throws -> RotuloLido {
+        var busca = buscaWeb
+        busca["max_uses"] = maxBuscas
         let dados = try await AnthropicAPI.gerarJSON(
             conteudo: conteudo,
             schema: schema,
             esforco: pesquisar ? "medium" : "low",
-            ferramentas: pesquisar ? [buscaWeb] : nil
+            ferramentas: pesquisar ? [busca] : nil
         )
-        let rotulo = try JSONDecoder().decode(RotuloLido.self, from: dados)
+        var rotulo = try JSONDecoder().decode(RotuloLido.self, from: dados)
         guard rotulo.ehVinho else { throw LeitorRotuloErro.naoEhVinho }
+        guard pesquisar else { return rotulo }
+
+        // 2) preço real no Brasil pelo Vivino: tem prioridade sobre a estimativa da IA
+        var ofertas = ofertasPrevias
+        if ofertas == nil,
+           let pagina = await PrecoVivino.paginaConfirmada(nome: rotulo.nome, produtor: rotulo.produtor,
+                                                           extras: [rotulo.uva, rotulo.regiao, rotulo.pais],
+                                                           candidatas: [rotulo.paginaVivino ?? ""] + rotulo.fontes) {
+            ofertas = await PrecoVivino.ofertas(pagina: pagina)
+        }
+        if let ofertas {
+            rotulo.precoMedioBRL = ofertas.mediana
+            rotulo.precoResumo = ofertas.resumo
+            if !rotulo.fontes.contains(ofertas.pagina) { rotulo.fontes.append(ofertas.pagina) }
+        }
         return rotulo
     }
 

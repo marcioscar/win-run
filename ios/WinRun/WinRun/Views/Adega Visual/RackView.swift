@@ -251,7 +251,7 @@ struct BottleSlot: View {
         let f = forma(s)
         let borda = max(2, d * 0.07)
         return ZStack {
-            if let wine, let dados = wine.bottleImage, let rotulo = ImagensAdega.rotulo(dados, proporcao: estilo.proporcao) {
+            if let wine, let dados = wine.imagemRotulo, let rotulo = ImagensAdega.rotulo(dados, proporcao: estilo.proporcao) {
                 let cor = wine.wineType.color
                 // o rótulo do vinho, com a borda na cor do tipo
                 f.fill(cor.mix(with: .black, by: 0.5))
@@ -390,7 +390,7 @@ struct SideBottleSlot: View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             ZStack {
-                if let wine, let dados = wine.bottleImage, ImagensAdega.ehGarrafaEmPe(dados),
+                if let wine, let dados = wine.imagemRotulo, ImagensAdega.ehGarrafaEmPe(dados),
                    let foto = ImagensAdega.garrafa(dados) {
                     Image(decorative: foto, scale: 1)
                         .resizable()
@@ -405,11 +405,27 @@ struct SideBottleSlot: View {
                     SideBottleShape()
                         .fill(LinearGradient(colors: [cor.mix(with: .white, by: 0.22), cor, cor.mix(with: .black, by: 0.6)],
                                              startPoint: .top, endPoint: .bottom))
-                    // rótulo
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color(red: 0.95, green: 0.91, blue: 0.82).opacity(0.85))
-                        .frame(width: w * 0.26, height: h * 0.62)
-                        .position(x: w * 0.36, y: h / 2)
+                    // rótulo: recorte da foto (oficial ou a sua), deitado como a garrafa; senão papel liso
+                    let rotuloW = w * 0.26, rotuloH = h * 0.62
+                    if let dados = wine.imagemRotulo,
+                       let recorte = ImagensAdega.rotulo(dados, proporcao: rotuloW / rotuloH) {
+                        // a garrafa está deitada: o rótulo gira junto (em pé teria largura rotuloH e altura rotuloW)
+                        Image(decorative: recorte, scale: 1)
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFill()
+                            .frame(width: rotuloH, height: rotuloW)
+                            .clipped()
+                            .rotationEffect(.degrees(90))
+                            .frame(width: rotuloW, height: rotuloH)
+                            .clipShape(RoundedRectangle(cornerRadius: 2))
+                            .position(x: w * 0.36, y: h / 2)
+                    } else {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Color(red: 0.95, green: 0.91, blue: 0.82).opacity(0.85))
+                            .frame(width: rotuloW, height: rotuloH)
+                            .position(x: w * 0.36, y: h / 2)
+                    }
                     // cápsula no gargalo
                     RoundedRectangle(cornerRadius: 1.5)
                         .fill(cor.mix(with: .black, by: 0.45))

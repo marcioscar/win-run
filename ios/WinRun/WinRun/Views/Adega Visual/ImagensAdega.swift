@@ -118,3 +118,8 @@ enum ImagensAdega {
         return nova
     }
 }
+
+extension Wine {
+    /// Imagem para o rótulo na adega: a foto oficial da garrafa ou, se não houver, a foto que você tirou.
+    var imagemRotulo: Data? { bottleImage ?? photo }
+}

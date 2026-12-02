@@ -6,8 +6,8 @@ struct WineListView: View {
     @Query(sort: \Wine.name) private var wines: [Wine]
 
     @State private var search = ""
-    @State private var typeFilter: WineType?
-    @State private var onlyInStock = false
+    @State private var filtros = FiltrosVinhos()
+    @State private var mostrandoFiltros = false
     @State private var showingNew = false
     @State private var showingAjustes = false
     @State private var mostrandoLeitor = false
@@ -15,11 +15,7 @@ struct WineListView: View {
     @State private var codigoNovo: CodigoLido?
 
     private var filtered: [Wine] {
-        wines.filter { wine in
-            (typeFilter == nil || wine.wineType == typeFilter)
-                && (!onlyInStock || wine.bottles > 0)
-                && wine.matches(search)
-        }
+        wines.filter { wine in filtros.aceita(wine) && wine.matches(search) }
     }
 
     private var totalBottles: Int { wines.reduce(0) { $0 + $1.bottles } }
@@ -39,6 +35,11 @@ struct WineListView: View {
                     }
                 } else {
                     List {
+                        if filtros.quantidade > 0 {
+                            etiquetasAtivas
+                                .listRowBackground(Color.clear)
+                                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        }
                         Group {
                             ForEach(filtered) { wine in
                                 NavigationLink(value: wine) {
@@ -51,7 +52,12 @@ struct WineListView: View {
                     }
                     .overlay {
                         if filtered.isEmpty {
-                            ContentUnavailableView.search(text: search)
+                            if search.isEmpty {
+                                ContentUnavailableView("Nenhum vinho com esses filtros", systemImage: "line.3.horizontal.decrease.circle",
+                                                       description: Text("Tire algum filtro para ver mais vinhos."))
+                            } else {
+                                ContentUnavailableView.search(text: search)
+                            }
                         }
                     }
                 }
@@ -95,23 +101,47 @@ struct WineListView: View {
             .sheet(isPresented: $showingAjustes) {
                 AjustesView()
             }
+            .sheet(isPresented: $mostrandoFiltros) {
+                FiltrosVinhosView(filtros: $filtros, vinhos: wines)
+            }
         }
     }
 
     private var filterMenu: some View {
-        Menu {
-            Picker("Tipo", selection: $typeFilter) {
-                Text("Todos os tipos").tag(WineType?.none)
-                ForEach(WineType.allCases) { type in
-                    Text(type.label).tag(Optional(type))
-                }
-            }
-            Toggle("Só com garrafas", isOn: $onlyInStock)
+        Button {
+            mostrandoFiltros = true
         } label: {
-            Label("Filtrar",
-                  systemImage: (typeFilter != nil || onlyInStock)
-                      ? "line.3.horizontal.decrease.circle.fill"
-                      : "line.3.horizontal.decrease.circle")
+            Label("Filtros", systemImage: filtros.quantidade > 0
+                  ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+        .badge(filtros.quantidade)
+    }
+
+    /// filtros ativos em etiquetas no topo da lista (toque para tirar)
+    private var etiquetasAtivas: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(filtros.etiquetas.enumerated()), id: \.offset) { _, etiqueta in
+                    Button {
+                        etiqueta.tirar(&filtros)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(etiqueta.texto).lineLimit(1)
+                            Image(systemName: "xmark").font(.caption2.weight(.bold))
+                        }
+                        .font(.subheadline)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Tema.dourado, in: Capsule())
+                        .foregroundStyle(Tema.vinhoEscuro)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Button("Limpar") { filtros = FiltrosVinhos() }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Tema.dourado)
+                    .padding(.horizontal, 6)
+            }
+            .padding(.horizontal, 16)
         }
     }
 

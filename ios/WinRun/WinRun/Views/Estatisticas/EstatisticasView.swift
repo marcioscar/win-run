@@ -166,7 +166,7 @@ struct EstatisticasView: View {
         let maior = Double(paises.first?.valor ?? 1)
         return secao("Países", icone: "globe.americas") {
             if !noMapa.isEmpty {
-                Map(initialPosition: .automatic, interactionModes: [.zoom, .pan]) {
+                Map(initialPosition: .region(regiaoDoMapa(noMapa)), interactionModes: [.zoom, .pan]) {
                     ForEach(noMapa) { p in
                         Annotation(p.nome, coordinate: p.coordenada) {
                             let lado = 20 + 18 * sqrt(Double(p.valor) / maior)
@@ -191,6 +191,21 @@ struct EstatisticasView: View {
                 Text("Fora do mapa: \(fora.joined(separator: ", "))").font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// Região que mostra todos os países (o enquadramento automático falha quando os pontos estão
+    /// muito espalhados — ex.: América do Sul e Europa — e o mapa fica só com a grade cinza).
+    private func regiaoDoMapa(_ paises: [PaisNoMapa]) -> MKCoordinateRegion {
+        let lats = paises.map(\.coordenada.latitude), lons = paises.map(\.coordenada.longitude)
+        guard let latMin = lats.min(), let latMax = lats.max(), let lonMin = lons.min(), let lonMax = lons.max() else {
+            return MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 10, longitude: -20),
+                                      span: MKCoordinateSpan(latitudeDelta: 120, longitudeDelta: 160))
+        }
+        let centro = CLLocationCoordinate2D(latitude: (latMin + latMax) / 2, longitude: (lonMin + lonMax) / 2)
+        // margem de 40% e mínimo de 25° (um país só não fica com zoom exagerado); máximo válido para mapa plano
+        let latSpan = min(140, max(25, (latMax - latMin) * 1.4))
+        let lonSpan = min(300, max(25, (lonMax - lonMin) * 1.4))
+        return MKCoordinateRegion(center: centro, span: MKCoordinateSpan(latitudeDelta: latSpan, longitudeDelta: lonSpan))
     }
 
     // MARK: - Teor alcoólico (histograma)

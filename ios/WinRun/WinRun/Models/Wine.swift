@@ -39,6 +39,8 @@ final class Wine {
     /// código de barras (EAN) da garrafa — para reconhecer a próxima garrafa igual
     var barcode: String = ""
     @Attribute(.externalStorage) var photo: Data?
+    /// onde está o rótulo na foto tirada ("x y largura altura", 0–1; "-" = não achou; vazio = ainda não procurou)
+    var rotuloArea: String = ""
     /// foto "oficial" da garrafa encontrada na web (ex.: Vivino, com fundo transparente)
     @Attribute(.externalStorage) var bottleImage: Data?
 

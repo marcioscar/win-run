@@ -23,10 +23,24 @@ enum ImagensAdega {
 
     /// O rótulo recortado no formato do lugar da prateleira (`proporcao` = altura ÷ largura; 1 = quadrado).
     /// Na foto da garrafa em pé, localiza a faixa clara do rótulo e recorta só ela, centralizada.
-    static func rotulo(_ dados: Data, proporcao: CGFloat = 1) -> CGImage? {
-        memorizar(dados, "rotulo-v3-\(proporcao)") {
+    static func rotulo(_ dados: Data, proporcao: CGFloat = 1, area: CGRect? = nil) -> CGImage? {
+        memorizar(dados, "rotulo-v5-\(proporcao)-\(area.map { "\($0)" } ?? "")") {
             guard let g = decodificar(dados) else { return nil }
             let w = CGFloat(g.width), h = CGFloat(g.height)
+
+            if let area {
+                // foto tirada: recorte na largura do rótulo (sem o fundo dos lados)
+                let caixa = CGRect(x: area.minX * w, y: area.minY * h, width: area.width * w, height: area.height * h)
+                var largura = caixa.width
+                var altura = largura * proporcao
+                if altura > h { altura = h; largura = altura / proporcao }
+                // rótulo mais alto que o espaço: fica com a parte de cima (onde está o nome);
+                // mais baixo: centraliza nele
+                let y0 = altura <= caixa.height ? caixa.minY : caixa.midY - altura / 2
+                let x = min(max(0, caixa.midX - largura / 2), w - largura)
+                let y = min(max(0, y0), h - altura)
+                return g.cropping(to: CGRect(x: x, y: y, width: largura, height: altura).integral)
+            }
 
             guard h / w >= 1.8 else {
                 // já é um rótulo/foto: recorte do centro no formato pedido
@@ -122,4 +136,7 @@ enum ImagensAdega {
 extension Wine {
     /// Imagem para o rótulo na adega: a foto oficial da garrafa ou, se não houver, a foto que você tirou.
     var imagemRotulo: Data? { bottleImage ?? photo }
+
+    /// Onde está o rótulo na foto tirada (achado pelo Vision); só vale quando não há foto oficial.
+    var areaDoRotulo: CGRect? { bottleImage == nil ? RecorteRotulo.area(rotuloArea) : nil }
 }

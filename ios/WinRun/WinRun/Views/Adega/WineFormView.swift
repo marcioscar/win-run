@@ -503,6 +503,7 @@ struct WineFormView: View {
         target.region = trim(region)
         target.bottles = bottles
         target.notes = trim(notes)
+        if target.photo != photo { target.rotuloArea = "" }   // foto nova: procurar o rótulo de novo
         target.photo = photo
         target.bottleImage = bottleImage
         target.barcode = barcode.filter(\.isNumber)

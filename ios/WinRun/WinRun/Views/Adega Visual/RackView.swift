@@ -251,7 +251,7 @@ struct BottleSlot: View {
         let f = forma(s)
         let borda = max(2, d * 0.07)
         return ZStack {
-            if let wine, let dados = wine.imagemRotulo, let rotulo = ImagensAdega.rotulo(dados, proporcao: estilo.proporcao) {
+            if let wine, let dados = wine.imagemRotulo, let rotulo = ImagensAdega.rotulo(dados, proporcao: estilo.proporcao, area: wine.areaDoRotulo) {
                 let cor = wine.wineType.color
                 // o rótulo do vinho, com a borda na cor do tipo
                 f.fill(cor.mix(with: .black, by: 0.5))
@@ -408,7 +408,7 @@ struct SideBottleSlot: View {
                     // rótulo: recorte da foto (oficial ou a sua), deitado como a garrafa; senão papel liso
                     let rotuloW = w * 0.26, rotuloH = h * 0.62
                     if let dados = wine.imagemRotulo,
-                       let recorte = ImagensAdega.rotulo(dados, proporcao: rotuloW / rotuloH) {
+                       let recorte = ImagensAdega.rotulo(dados, proporcao: rotuloW / rotuloH, area: wine.areaDoRotulo) {
                         // a garrafa está deitada: o rótulo gira junto (em pé teria largura rotuloH e altura rotuloW)
                         Image(decorative: recorte, scale: 1)
                             .resizable()

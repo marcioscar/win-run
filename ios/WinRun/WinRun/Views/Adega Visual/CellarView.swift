@@ -22,6 +22,22 @@ struct CellarView: View {
     @State private var vinhoAberto: Wine?
     @State private var degustarVinho: Wine?
 
+    @Query private var todosVinhos: [Wine]
+
+    /// vinhos com foto tirada (sem foto oficial) cujo rótulo ainda não foi localizado
+    private var semAreaDoRotulo: [Wine] {
+        todosVinhos.filter { $0.photo != nil && $0.bottleImage == nil && $0.rotuloArea.isEmpty }
+    }
+
+    private func localizarRotulos() async {
+        for vinho in semAreaDoRotulo {
+            guard let foto = vinho.photo else { continue }
+            let area = await RecorteRotulo.area(da: foto)
+            vinho.rotuloArea = RecorteRotulo.texto(area)
+        }
+        try? context.save()
+    }
+
     private var cellar: Cellar? {
         cellars.first { $0.persistentModelID == cellarID } ?? cellars.first
     }
@@ -44,6 +60,7 @@ struct CellarView: View {
                 }
             }
             .fundoVinho()
+            .task(id: semAreaDoRotulo.count) { await localizarRotulos() }
             .navigationTitle(cellar?.name ?? "Adega")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarTitleMenu {

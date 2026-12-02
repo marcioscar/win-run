@@ -72,7 +72,6 @@ struct TastingFormView: View {
                                 }
                             }
                         }
-                        .conteudoClaro()
                     }
 
                     Section("Nota") {
@@ -84,7 +83,6 @@ struct TastingFormView: View {
                             }
                             .padding(.vertical, 4)
                         }
-                        .conteudoClaro()
                     }
 
                     Section("Detalhes") {
@@ -94,7 +92,6 @@ struct TastingFormView: View {
                             TextField("Preço pago (R$)", text: $priceText)
                                 .keyboardType(.decimalPad)
                         }
-                        .conteudoClaro()
                     }
 
                     Section("Comentários") {
@@ -102,7 +99,6 @@ struct TastingFormView: View {
                             TextField("Aromas, sabor, com o que harmonizou…", text: $notes, axis: .vertical)
                                 .lineLimit(3...10)
                         }
-                        .conteudoClaro()
                     }
 
                     if let tasting {
@@ -113,11 +109,10 @@ struct TastingFormView: View {
                                     dismiss()
                                 }
                             }
-                            .conteudoClaro()
                         }
                     }
                 }
-                .listRowBackground(Tema.creme)
+                .listRowBackground(Tema.vidroFume)
             }
             .fundoVinho()
             .scrollDismissesKeyboard(.interactively)

@@ -16,6 +16,9 @@ struct ContentView: View {
             Tab("Degustações", systemImage: "list.star") {
                 TastingListView()
             }
+            Tab("Estatísticas", systemImage: "chart.pie.fill") {
+                EstatisticasView()
+            }
         }
         .tint(Tema.dourado)
     }

@@ -63,12 +63,21 @@ final class Wine {
     var researchedAt: Date?
     var createdAt: Date = Date.now
 
-    @Relationship(deleteRule: .cascade, inverse: \Tasting.wine)
-    var tastings: [Tasting] = []
+    // o iCloud (CloudKit) exige relações opcionais; o nome no banco continua "tastings"
+    @Relationship(deleteRule: .cascade, originalName: "tastings", inverse: \Tasting.wine)
+    var tastingsSalvas: [Tasting]?
+    var tastings: [Tasting] {
+        get { tastingsSalvas ?? [] }
+        set { tastingsSalvas = newValue }
+    }
 
     /// Onde as garrafas deste vinho estão guardadas.
-    @Relationship(deleteRule: .cascade, inverse: \BottlePlacement.wine)
-    var placements: [BottlePlacement] = []
+    @Relationship(deleteRule: .cascade, originalName: "placements", inverse: \BottlePlacement.wine)
+    var placementsSalvas: [BottlePlacement]?
+    var placements: [BottlePlacement] {
+        get { placementsSalvas ?? [] }
+        set { placementsSalvas = newValue }
+    }
 
     init(name: String, producer: String = "", vintage: Int? = nil, wineType: WineType = .tinto,
          grape: String = "", country: String = "", region: String = "", bottles: Int = 1) {

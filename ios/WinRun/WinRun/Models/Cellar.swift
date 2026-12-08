@@ -14,8 +14,13 @@ final class Cellar {
     /// tipo de cada fileira: "prateleira" (garrafa de frente) ou "cesto" (garrafas deitadas de lado)
     var rowKindsRaw: [String] = []
 
-    @Relationship(deleteRule: .cascade, inverse: \BottlePlacement.cellar)
-    var placements: [BottlePlacement] = []
+    // o iCloud (CloudKit) exige relações opcionais; o nome no banco continua "placements"
+    @Relationship(deleteRule: .cascade, originalName: "placements", inverse: \BottlePlacement.cellar)
+    var placementsSalvas: [BottlePlacement]?
+    var placements: [BottlePlacement] {
+        get { placementsSalvas ?? [] }
+        set { placementsSalvas = newValue }
+    }
 
     init(name: String, rows: Int, columns: Int) {
         self.name = name

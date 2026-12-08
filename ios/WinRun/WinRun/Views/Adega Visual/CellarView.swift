@@ -21,6 +21,8 @@ struct CellarView: View {
     @State private var editingCellar: Cellar?
     @State private var vinhoAberto: Wine?
     @State private var degustarVinho: Wine?
+    @State private var encontrando = false
+    @AppStorage("adega3D") private var em3D = false
 
     @Query private var todosVinhos: [Wine]
 
@@ -61,6 +63,14 @@ struct CellarView: View {
             }
             .fundoVinho()
             .task(id: semAreaDoRotulo.count) { await localizarRotulos() }
+            #if DEBUG
+            .onAppear {
+                // simulador: já abre com um vinho procurado (Catena) para ver o destaque
+                if DemoAdega.comDestaque, selected == nil {
+                    selected = cellar?.placements.first { $0.wine?.name == "Catena Malbec" }
+                }
+            }
+            #endif
             .navigationTitle(cellar?.name ?? "Adega")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarTitleMenu {
@@ -86,8 +96,17 @@ struct CellarView: View {
                         Button("Editar adega", systemImage: "slider.horizontal.3") { editingCellar = cellar }
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Nova adega", systemImage: "plus") { showingNewCellar = true }
+                if cellar != nil {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button("Encontrar vinho", systemImage: "magnifyingglass") { encontrando = true }
+                        Button(em3D ? "Ver em 2D" : "Ver em 3D", systemImage: em3D ? "square.grid.3x3" : "cube") {
+                            withAnimation { em3D.toggle() }
+                        }
+                    }
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Nova adega", systemImage: "plus") { showingNewCellar = true }
+                    }
                 }
             }
             .sheet(isPresented: $showingNewCellar) {
@@ -102,6 +121,16 @@ struct CellarView: View {
             .sheet(item: $lugarParaGuardar) { lugar in
                 if let cellar {
                     PlaceWineSheet(cellar: cellar, row: lugar.row, column: lugar.column) { p in
+                        selected = p
+                    }
+                }
+            }
+            .sheet(isPresented: $encontrando) {
+                EncontrarVinhoSheet { p in
+                    // vai para a adega onde a garrafa está e destaca o vinho
+                    depoisDeFechar {
+                        moving = nil
+                        if let c = p.cellar { cellarID = c.persistentModelID }
                         selected = p
                     }
                 }
@@ -137,11 +166,22 @@ struct CellarView: View {
             .padding(.horizontal)
             .padding(.top, 8)
 
-            RackView(cellar: cellar,
-                     highlightedWine: moving == nil ? selected?.wine : nil,
-                     selected: moving ?? selected,
-                     showEmptyHints: moving != nil) { r, c, p in
-                tocar(r, c, p, cellar)
+            if em3D {
+                Adega3DView(cellar: cellar,
+                            highlightedWine: moving == nil ? selected?.wine : nil,
+                            selected: moving ?? selected,
+                            showEmptyHints: moving != nil) { r, c, p in
+                    tocar(r, c, p, cellar)
+                }
+                .transition(.opacity)
+            } else {
+                RackView(cellar: cellar,
+                         highlightedWine: moving == nil ? selected?.wine : nil,
+                         selected: moving ?? selected,
+                         showEmptyHints: moving != nil) { r, c, p in
+                    tocar(r, c, p, cellar)
+                }
+                .transition(.opacity)
             }
         }
         .sheet(item: Binding(

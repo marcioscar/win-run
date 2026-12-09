@@ -137,12 +137,26 @@ struct TastingFormView: View {
         if let tasting {
             target = tasting
         } else {
-            target = Tasting()
-            context.insert(target)
-            target.wine = wine
             if consumeBottle, wine.bottles > 0 {
                 wine.bottles -= 1
                 wine.ajustarPosicoes(context)
+            }
+            let vazia = rating == 0 && Fmt.parsePrice(priceText) == nil
+                && place.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let recentes = wine.tastings.filter { $0.mesmaOcasiao(date) }
+            if vazia, !recentes.isEmpty {
+                // já tem degustação deste vinho nesses dias: não cria outra em branco
+                dismiss()
+                return
+            }
+            if let emBranco = recentes.first(where: \.vazia) {
+                // completa a que ficou em branco (ex.: ao abrir a garrafa na adega) em vez de duplicar
+                target = emBranco
+            } else {
+                target = Tasting()
+                context.insert(target)
+                target.wine = wine
             }
         }
         target.date = date

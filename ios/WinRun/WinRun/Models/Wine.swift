@@ -139,3 +139,34 @@ final class Tasting {
         self.place = place
     }
 }
+
+// MARK: - Degustações repetidas
+
+extension Tasting {
+    /// Sem nota, lugar, preço nem comentário (ex.: salva às pressas ao abrir a garrafa na adega).
+    var vazia: Bool {
+        rating == 0 && price == nil
+            && notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && place.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Duas degustações do mesmo vinho com até 2 dias de diferença contam como a mesma ocasião.
+    func mesmaOcasiao(_ data: Date) -> Bool {
+        abs(date.timeIntervalSince(data)) <= 2 * 24 * 3600
+    }
+
+    /// Apaga as degustações vazias que repetem outra do mesmo vinho na mesma ocasião.
+    /// Nunca apaga uma degustação com qualquer informação.
+    static func limparRepetidas(_ todas: [Tasting], context: ModelContext) {
+        var apagou = false
+        for t in todas where t.vazia {
+            guard let vinho = t.wine else { continue }
+            let repete = vinho.tastings.contains { outra in
+                outra.persistentModelID != t.persistentModelID && outra.mesmaOcasiao(t.date)
+                    && (!outra.vazia || outra.date < t.date)   // entre duas vazias, fica a mais antiga
+            }
+            if repete { context.delete(t); apagou = true }
+        }
+        if apagou { try? context.save() }
+    }
+}

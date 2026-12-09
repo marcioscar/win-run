@@ -58,6 +58,8 @@ struct TastingListView: View {
             }
             .fundoVinho()
             .navigationTitle("Degustações")
+            // junta as repetidas em branco (inclusive as que chegam pelo iCloud)
+            .task(id: tastings.count) { Tasting.limparRepetidas(tastings, context: context) }
             .searchable(text: $search, prompt: "Vinho, lugar, comentário")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
